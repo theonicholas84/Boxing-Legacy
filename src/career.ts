@@ -9,6 +9,7 @@ export const rivals = [
 export function fresh(name = "Rookie", glove = 0, shorts = 1) {
   return {
     version: 1,
+    stance: "Orthodox",
     name,
     glove,
     shorts,
@@ -56,8 +57,19 @@ export const key = "legacy.career";
 export function load(s: Storage): Career | null {
   try {
     let v = JSON.parse(s.getItem(key) || "null");
-    return v?.version === 1 && v.stats?.length === 4 ? v : null;
+    return v?.version === 1 && v.stats?.length === 4
+      ? { ...v, stance: v.stance === "Southpaw" ? "Southpaw" : "Orthodox" }
+      : null;
   } catch {
     return null;
   }
 }
+
+export const stances = [
+  "Orthodox",
+  "Southpaw",
+  "Orthodox",
+  "Southpaw",
+  "Orthodox",
+  "Southpaw",
+];

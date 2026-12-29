@@ -65,6 +65,14 @@ export function sound(id: string) {
       n.stop(t + duration);
     }
   }
+  if (id === "Rise") {
+    play(156, 264, 0.075, 0.18);
+    return;
+  }
+  if (id === "Tie") {
+    play(0, 370, 0.28, 0.35);
+    return;
+  }
   if (id === "Crowd")
     for (let i = 0; i < 6; i++) play(0, 1100 + i * 120, 0.96, 0.23, 0.14 * i);
   else if (id === "Bell" || id === "Win")

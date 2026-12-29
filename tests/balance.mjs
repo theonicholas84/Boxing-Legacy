@@ -24,6 +24,11 @@ for (let d = 0; d < 3; d++) {
             b.input(Math.random() < 0.65 ? 1 : 2);
           next = frame + 26 + Math.floor(Math.random() * 28);
         }
+        if (b.phase === "down" && frame % 27 === 0) b.getUp();
+        if (b.phase === "fight") {
+          b.mx = b.distance > 1.11 ? Math.cos(b.a.angle) : 0;
+          b.my = b.distance > 1.11 ? Math.sin(b.a.angle) : 0;
+        }
         b.advance(1 / 120);
         elapsed++;
       }

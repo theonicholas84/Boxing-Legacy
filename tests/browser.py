@@ -30,7 +30,7 @@ t.keyboard.press('Escape');hit('resume')
 t.set_viewport_size({'width':740,'height':360})
 shot('mobile')
 pad=t.locator('[data-key]')
-for i in range(8):
+for i in range(9):
  r=pad.nth(i).bounding_box()
  assert r['x']>=0 and r['x']+r['width']<=740 and r['y']+r['height']<=360
 session=t.context.new_cdp_session(t)
@@ -41,7 +41,7 @@ for key in ['6','1']:
  session.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=points))
 assert t.locator('.held').count()==2
 session.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
-t.evaluate("""window.auto=setInterval(()=>{let k=document.querySelector('.signal')?.textContent.includes('! ')?'a':'k';window.dispatchEvent(new KeyboardEvent('keydown',{key:k}))},100)""")
+t.evaluate("""window.auto=setInterval(()=>{let k=document.querySelector('.signal')?.textContent.includes('! ')?'q':'k';window.dispatchEvent(new KeyboardEvent('keydown',{key:k}))},100)""")
 t.locator('[data-action="selectAgain"]').wait_for(timeout=245000)
 shot('end')
 print(t.locator('section').inner_text(),state(),errors)

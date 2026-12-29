@@ -1,3 +1,20 @@
+# V0.3 — Fluid Boxing
+
+Dikembangkan dari V0.2.1 Ringside Flow. Fondasi Phaser, TypeScript, Vite, PWA, data karakter dan sistem karier dipertahankan.
+
+- Arena dengan sudut pandang tiga perempat dari atas dan petinju seluruh badan. Sprite pertarungan memakai anggota tubuh terpisah yang bergerak mengikuti arah, stance, langkah, guard, hit reaction dan stamina. Atlas lama tetap digunakan untuk menu dan HUD.
+- Posisi bebas dua sumbu, batas ring, pemisahan badan, zona pukulan berdasarkan arah dan jangkauan, serta AI yang mengejar dan mengitari lawan.
+- Orthodox dan Southpaw. Save lama dibaca sebagai Orthodox tanpa reset progres.
+- Clinch, animasi wasit, pembatasan penggunaan, serta statistik clinch pada layar hasil.
+- Knockdown interaktif, pembatasan laju ketukan, KO dan TKO tiga knockdown per ronde. Dodge tetap memakai 3 stamina dan mendapat satu refund setelah evasion sukses.
+- WASD atau panah kini dipakai untuk footwork. Dodge dipindahkan ke Q/E, block ke Shift. C untuk clinch, Enter berulang untuk bangkit. Perangkat sentuh mendapatkan stik dan area tombol di tepi ring.
+
+# V0.2.1 — Ringside Flow
+
+- Stamina lebih ekonomis, pemulihan aktif saat jeda dan guard; blocked hit tetap menguras stamina.
+- Recovery, buffer input, hit-stop dan easing posisi sprite disetel ulang. Dodge 3 stamina, refund sekali setelah evasion berhasil.
+- Simpan karier V0.2 tanpa migrasi.
+
 # V0.2 — Combat Evolution
 
 - Combo empat hit, target kepala atau badan, guard break, jangkauan pukulan berbeda dan pemulihan yang bisa dipotong.

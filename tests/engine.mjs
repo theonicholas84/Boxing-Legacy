@@ -15,17 +15,16 @@ test("startup, impact once, recovery, stamina lockout", () => {
   for (let i = 0; i < 4; i++) {
     let b = sim();
     b.input(i);
-    b.input(i);
     run(b, 0.08);
     assert.equal(b.b.hp, 100);
-    run(b, 0.5);
+    run(b, i < 2 ? 0.14 : 0.3);
     assert.equal(b.a.landed, 1);
     assert.ok(b.a.sp < 100);
     run(b, 2);
     assert.equal(b.a.sp, 100);
   }
   let b = sim();
-  b.a.sp = 5;
+  b.a.sp = 3;
   b.input(0);
   assert.equal(b.a.thrown, 0);
 });
@@ -38,7 +37,7 @@ test("guard and range", () => {
   assert.equal(b.a.blocks, 1);
   b = sim();
   b.plan = "out";
-  b.distance = 1.14;
+  b.b.x = b.a.x + 90;
   b.input(3);
   run(b, 0.5);
   assert.equal(b.b.hp, 100);
@@ -60,12 +59,13 @@ test("count, recovery, TKO and KO", () => {
   let b = sim();
   b.ai = () => {};
   for (let i = 0; i < 3; i++) {
+    b.position();
     b.b.hp = 1;
     b.think = 999;
     b.input(0);
     run(b, 0.2);
     assert.equal(b.phase, "down");
-    run(b, 5);
+    run(b, 6.9);
   }
   assert.equal(b.method, "TKO");
   b = sim();
@@ -116,8 +116,8 @@ test("instant dodge, edge of safe window and perfect slow motion", () => {
     [0, true, true],
     [0.13, true, true],
     [0.18, true, false],
-    [0.41, true, false],
-    [0.42, false, false],
+    [0.38, true, false],
+    [0.39, false, false],
   ]) {
     const b = sim();
     b.a.act(4);
@@ -128,7 +128,7 @@ test("instant dodge, edge of safe window and perfect slow motion", () => {
     assert.equal(b.slow > 0, perfect);
     if (perfect) {
       b.advance(0.01);
-      assert.ok(b.clock < 0.005);
+      assert.ok(b.clock < 0.008);
     }
   }
 });
@@ -181,4 +181,46 @@ test("one simulation at different display refresh rates", () => {
   });
   assert.deepEqual(results[0], results[1]);
   assert.deepEqual(results[1], results[2]);
+});
+
+test("sustained combinations, affordable dodge and breath recovery", () => {
+  const b = sim();
+  b.input(0);
+  run(b, 0.2);
+  b.input(1);
+  run(b, 0.24);
+  b.input(2);
+  run(b, 0.45);
+  assert.equal(b.a.landed, 3);
+  assert.ok(b.a.sp > 60 && b.a.sp < 100);
+  b.input(4);
+  for (let i = 0; i < 12 && b.a.state !== "left"; i++) b.advance(1 / 120);
+  assert.equal(b.a.state, "left");
+  run(b, 0.45);
+  const spent = b.a.sp;
+  run(b, 0.8);
+  assert.ok(b.a.sp > spent + 15);
+});
+test("holding guard alone does not drain stamina, blocked punches still cost stamina", () => {
+  const b = sim();
+  b.a.sp = 50;
+  b.guard = true;
+  run(b, 2);
+  assert.ok(b.a.sp >= 50);
+  const before = b.a.sp;
+  b.b.act(1);
+  run(b, 0.2);
+  assert.ok(b.a.sp < before);
+});
+
+test("dodge costs three, successful evasion refunds once", () => {
+  const b = sim();
+  b.a.sp = 40;
+  b.a.act(4);
+  assert.equal(b.a.sp, 37);
+  b.b.act(0);
+  b.impact(b.b, b.a);
+  assert.equal(b.a.sp, 40);
+  b.impact(b.b, b.a);
+  assert.equal(b.a.sp, 40);
 });

@@ -1,3 +1,5 @@
+import { Ringside } from "./ringside";
+import { stances } from "./career";
 import Phaser from "phaser";
 import "./style.css";
 import { fresh, award, key, load, rest, train, rivals } from "./career.ts";
@@ -24,7 +26,15 @@ let hero = fresh(),
   notice = "",
   until = 0;
 let scene: Ring;
-const keys = ["j", "k", "l", "i", "a", "d", "s"];
+const keys = ["j", "k", "l", "i", "q", "e", "shift", " ", "c", "enter"];
+const directions = new Set<string>();
+let stick = -1,
+  sx = 0,
+  sy = 0,
+  quick = "Orthodox";
+const controls =
+  "<small>WASD / panah • Gerak &nbsp; Q / E • Dodge<br>Shift • Block &nbsp; C • Clinch &nbsp; Esc • Pause<br>J / K / L / I • Jab / Straight / Hook / Uppercut<br>Spasi • Kepala / badan &nbsp; Enter • Get up!<br>HP • Geser stik kiri dan ketuk tombol aksi</small>";
+
 const holds = new Set<string>();
 const labels = ["Power", "Speed", "Stamina", "Defense"];
 const safe = (s: string) =>
@@ -51,6 +61,10 @@ function save() {
 }
 function page(id: string, html: string) {
   mode = id;
+  directions.clear();
+  stick = -1;
+  sx = sy = 0;
+  heldKeys.clear();
   holds.clear();
   ui.innerHTML = html;
   ui.getAnimations().forEach((a) => a.cancel());
@@ -60,7 +74,7 @@ function home() {
   paused = false;
   page(
     "home",
-    `<div class="home"><i>★ &nbsp; RINGSIDE ARCADE &nbsp; ★</i><h1>BOXING<br><b>LEGACY</b></h1><nav>${c ? btn("gym", "Continue Career", true) : ""}${btn("new", "Career Mode", !c)}${btn("quick", "Quick Fight")}${btn("settings", "Settings")}</nav><footer><small>V0.2 • Combat Evolution</small></footer></div>`,
+    `<div class="home"><i>★ &nbsp; RINGSIDE ARCADE &nbsp; ★</i><h1>BOXING<br><b>LEGACY</b></h1><nav>${c ? btn("gym", "Continue Career", true) : ""}${btn("new", "Career Mode", !c)}${btn("quick", "Quick Fight")}${btn("settings", "Settings")}</nav><footer><small>V0.3 • Fluid Boxing</small></footer></div>`,
   );
 }
 function create() {
@@ -78,6 +92,10 @@ function create() {
         row("Nama", '<input type=text maxlength=13 value="Rookie">') +
         row("Sarung tinju", "<select>" + options(0) + "</select>") +
         row("Celana", "<select>" + options(1) + "</select>") +
+        row(
+          "Stance",
+          "<select><option>Orthodox</option><option>Southpaw</option></select>",
+        ) +
         (c ? "<small>Karier lama akan diganti.</small>" : "") +
         actions(btn("home", "Kembali"), btn("start", "Masuk gym", true)),
     ),
@@ -87,7 +105,7 @@ function gym(msg = "Latihan • 25 energi / 3 jam") {
   if (!c) return home();
   page(
     "gym",
-    `<div class="bar">${btn("home", "‹ Menu")} <div>${safe(c.name)} &nbsp; <b>${c.level === 6 ? "★ JUARA" : "#" + (7 - c.level)}</b><br><small>Hari ${c.day} • ${c.hour}.00</small></div><em>Energi ${c.energy}%</em><b>$${c.cash} • ${c.xp} XP</b>${btn("profile", "Profil")}</div>
+    `<div class="bar">${btn("home", "‹ Menu")} <div>${safe(c.name)} &nbsp; <b>${c.level === 6 ? "★ JUARA" : "#" + (7 - c.level)}</b><br><small>Hari ${c.day} • ${c.hour}.00</small></div><em>Energi ${c.energy}%</em><b>$${c.cash} • ${c.xp} XP</b>${btn("stance", c.stance + " ↔")}${btn("profile", "Profil")}</div>
  <div class="stations">${["Heavy Bag", "Speed Bag", "Jump Rope", "Sparring"].map((s, i) => btn("t" + i, s + "<br><i>" + labels[i] + " " + c!.stats[i] + "</i>")).join("")}</div>
  <div class="bottom"><small>${msg}</small>${btn("rest", "Istirahat")}${btn("career", "Pilih lawan »", true)}</div>`,
   );
@@ -98,8 +116,8 @@ function select() {
   page(
     "select",
     `<div class="shade" style="background:linear-gradient(90deg,#110e22,transparent);justify-items:start;padding-left:50px"><div class="panel"><i>${index === 5 ? "★ Perebutan sabuk" : career ? "Karier" : "Quick fight"} • 0${index + 1}/06</i>
- <div class="row">${btn("prev", "‹")}<div style="font-size:40px">${r[0]}</div>${btn("next", "›")}</div><em>${r[1]}</em>${labels.map((s, i) => row(s, r[i + 2])).join("")}
- <small>3 ronde × 60 detik</small>${actions(btn(career ? "gym" : "home", "Kembali"), btn("fight", locked ? "Terkunci" : "Fight!", true, locked))}</div></div>`,
+ <div class="row">${btn("prev", "‹")}<div style="font-size:40px">${r[0]}</div>${btn("next", "›")}</div><em>${r[1]} • ${stances[index]}</em>${labels.map((s, i) => row(s, r[i + 2])).join("")}
+ ${career ? "<small>" + c!.stance + " • 3 × 60s</small>" : btn("quickstance", "P1 • " + quick + " ↔")}${actions(btn(career ? "gym" : "home", "Kembali"), btn("fight", locked ? "Terkunci" : "Fight!", true, locked))}</div></div>`,
   );
 }
 function options() {
@@ -130,7 +148,7 @@ function options() {
           "Getaran layar",
           `<input type=checkbox data-opt="shake" ${settings.shake ? "checked" : ""}>`,
         ) +
-        "<small>J K L I • Jab / Straight / Hook / Uppercut<br>A D • Dodge &nbsp; W S • Block &nbsp; Esc • Pause<br>Spasi • Ganti target kepala / badan</small>" +
+        controls +
         actions(
           btn("home", "Kembali", true),
           c ? btn("delete", "Reset career") : "",
@@ -159,19 +177,31 @@ ui.onclick = (e) => {
       create();
       break;
     case "start": {
-      let [g, s] = ui.querySelectorAll("select");
+      let [g, s, stance] = ui.querySelectorAll("select");
       if (c && !confirm("Ganti progres karier lama?")) return;
       c = fresh(
         safe(ui.querySelector("input")!.value) || "Rookie",
         +g.value,
         +s.value,
       );
+      c.stance = stance.value;
       save();
       gym();
       break;
     }
     case "gym":
       gym();
+      break;
+    case "stance":
+      if (c) {
+        c.stance = c.stance === "Orthodox" ? "Southpaw" : "Orthodox";
+        save();
+        gym("Stance • " + c.stance);
+      }
+      break;
+    case "quickstance":
+      quick = quick === "Orthodox" ? "Southpaw" : "Orthodox";
+      select();
       break;
     case "profile":
       page(
@@ -253,11 +283,15 @@ ui.onclick = (e) => {
 };
 function start() {
   hero = career ? c! : fresh("Rookie");
-  scene.paint();
-  b = new Bout(hero.stats, index, settings.difficulty);
+  scene.view.burst = 0;
+  b = new Bout(
+    hero.stats,
+    index,
+    settings.difficulty,
+    career ? hero.stance : quick,
+  );
   scene.acc = 0;
-  scene.spark.clear();
-  scene.timer = 0;
+
   until = 0;
   settled = false;
   paused = false;
@@ -273,7 +307,8 @@ function start() {
       }
       return;
     }
-    sound(s === "Hit" && target?.lowHit ? "Body" : s);
+    if (s === "Clinch") sound("Tie");
+    else sound(s === "Hit" && target?.lowHit ? "Body" : s);
     if (s === "Bell" || s === "Down") sound("Crowd");
     if (target) {
       notice =
@@ -288,7 +323,7 @@ function start() {
                 : s;
       until = performance.now() + 410;
       if (["Hit", "Block", "Counter", "Break"].includes(s)) {
-        scene.flash(target === b.a, target.lowHit);
+        scene.view.impact(target);
         if (settings.shake) scene.cameras.main.shake(70, 0.005);
       }
     }
@@ -306,13 +341,14 @@ function hud() {
       bar(index + 1, rivals[index][0], 552) +
       '<div class="combo"></div><button class="target" data-key="7"></button><div class="timer"></div><div class="notice"></div><div class="signal"></div><div class="pausebox">' +
       btn("pause", "Ⅱ") +
-      '</div><div class="pad" style="left:12px">' +
+      '</div><div class="stick"><div></div></div><div class="defend">' +
+      control(4, "‹ Slip") +
+      control(5, "Slip ›") +
       control(6, "Block") +
-      control(5, "Right ›") +
-      control(4, "‹ Left") +
-      '</div><div class="pad" style="right:12px">' +
+      '</div><div class="punches">' +
+      control(8, "Clinch") +
       moves.map((s, i) => control(i, s)).join("") +
-      "</div>",
+      '</div><div class="rise" hidden><div><div></div></div><button data-key="9">GET UP!</button></div>',
   );
   ui.querySelector(".pausebox")!.className = "pause";
   meters = Array.from(ui.querySelectorAll<HTMLElement>(".track div"));
@@ -363,18 +399,53 @@ function updateHUD() {
     ui.querySelector(".timer")!.innerHTML = str;
     lastTime = str;
   }
+  const rise = ui.querySelector<HTMLElement>(".rise")!;
+  rise.hidden = !(
+    phase === "down" &&
+    b.fallen === a &&
+    b.standing < 0 &&
+    a.rd < 3
+  );
+  if (!rise.hidden)
+    (rise.firstElementChild!.firstElementChild as HTMLElement).style.width =
+      b.recovery + "%";
+  const clinch = ui.querySelector<HTMLElement>('[data-key="8"]')!;
+  const ct =
+    a.uses >= 2
+      ? "Limit"
+      : b.cooldown > 0
+        ? Math.ceil(b.cooldown) + " s"
+        : "Clinch " + (2 - a.uses);
+  if (clinch.dataset.ct !== ct) {
+    clinch.dataset.ct = ct;
+    clinch.innerHTML = "<span>C</span>" + ct;
+  }
+  clinch.classList.toggle(
+    "ready",
+    b.distance <= 57 / 62 && !b.cooldown && a.uses < 2,
+  );
   let status =
-    phase === "intro"
-      ? "Round 1"
-      : phase === "break"
-        ? "Jeda • " + Math.ceil(4 - clock)
-        : phase === "down"
-          ? "Down • " + Math.min(10, 1 + Math.floor(clock / 0.6))
-          : phase === "end"
-            ? b.method
-            : clock < 0.38
-              ? "Fight!"
-              : "";
+    phase === "clinch"
+      ? clock < 1
+        ? "Clinch"
+        : "Break!"
+      : phase === "intro"
+        ? "Round 1"
+        : phase === "break"
+          ? "Jeda • " + Math.ceil(4 - clock)
+          : phase === "down"
+            ? b.standing >= 0
+              ? "Bangkit!"
+              : clock < 0.6
+                ? "Down!"
+                : "Down • " + Math.min(10, Math.floor(clock / 0.6))
+            : phase === "end"
+              ? b.method === "KO"
+                ? "10 • KO"
+                : b.method
+              : clock < 0.38
+                ? "Fight!"
+                : "";
   let cue =
     phase !== "fight"
       ? ""
@@ -384,9 +455,9 @@ function updateHUD() {
           ? notice
           : a.window
             ? "Counter!"
-            : a.sp < 10
-              ? "Lelah"
-              : b.distance > 1
+            : a.sp < 25
+              ? "Atur napas"
+              : b.distance > 1.18
                 ? "Jarak jauh"
                 : "";
   const sig = ui.querySelector<HTMLElement>(".signal")!;
@@ -409,7 +480,9 @@ function pause() {
   page(
     "pause",
     panel(
-      "<h2>Pause</h2><small>Dodge saat bar ! hampir penuh.<br>Spasi atau tombol target • Kepala / Badan<br>Badan menguras stamina dan guard kuning.<br>Combo • Jab → Straight → Hook</small>" +
+      "<h2>Pause</h2>" +
+        controls +
+        "<br><small>Clinch dari dekat • 2× per ronde<br>Tekan Enter berulang untuk bangkit</small>" +
         actions(
           btn(career ? "gym" : "home", "Keluar"),
           btn("resume", "Lanjut", true),
@@ -431,7 +504,7 @@ function result() {
     "result",
     panel(`<i>${b.method} • Ronde ${b.round}</i><h2>${r > 0 ? (career && index === 5 ? "★ JUARA ★" : "Victory") : r < 0 ? "Defeat" : "Draw"}</h2>
  <table><tr><th>${safe(hero.name)}</th><th>VS</th><th>${rivals[index][0]}</th></tr>
- ${tr("Combo terbaik", a.best, y.best) + tr("Perfect dodge", a.perfects, y.perfects) + tr("Pukulan", a.thrown, y.thrown) + tr("Masuk", a.landed, y.landed) + tr("Guard break", a.breaks, y.breaks) + tr("Damage", a.damage, y.damage) + tr("Counter", a.counters, y.counters) + tr("Knockdown", y.downs, a.downs) + tr("Skor ronde selesai", a.score, y.score)}</table>
+ ${tr("Combo terbaik", a.best, y.best) + tr("Perfect dodge", a.perfects, y.perfects) + tr("Clinch", a.clinches, y.clinches) + tr("Pukulan", a.thrown, y.thrown) + tr("Masuk", a.landed, y.landed) + tr("Guard break", a.breaks, y.breaks) + tr("Damage", a.damage, y.damage) + tr("Counter", a.counters, y.counters) + tr("Knockdown", y.downs, a.downs) + tr("Skor ronde selesai", a.score, y.score)}</table>
  ${career ? "<i>+$" + (r > 0 ? 200 : 60) * (index + 1) + " • +" + ((r > 0 ? 100 : 35) + index * 10) + " XP</i>" : ""}
  ${actions(btn(career ? "gym" : "home", career ? "Gym" : "Menu"), btn("selectAgain", "Ganti lawan"), btn("fight", "Rematch", true))}`),
   );
@@ -439,6 +512,24 @@ function result() {
 const heldKeys = new Map<string, number>();
 function press(i: number, id: string) {
   if (mode !== "fight") return;
+  if (i === 9) {
+    if (b.getUp()) sound("Rise");
+    return;
+  }
+  if (i === 8) {
+    if (!b.clinch() && b.phase === "fight") {
+      notice =
+        b.a.uses >= 2
+          ? "Limit"
+          : b.cooldown
+            ? "Cooldown"
+            : b.distance > 57 / 62
+              ? "Dekati lawan"
+              : "Tunggu";
+      until = performance.now() + 490;
+    }
+    return;
+  }
   if (i === 7) {
     b.body = !b.body;
     updateHUD();
@@ -451,12 +542,39 @@ function press(i: number, id: string) {
 }
 function release(id: string) {
   holds.delete(id);
+  directions.delete(id);
+  if (stick === +id) {
+    stick = -1;
+    sx = sy = 0;
+    const dot = ui.querySelector<HTMLElement>(".stick div");
+    if (dot) dot.style.transform = "";
+  }
   const i = heldKeys.get(id);
   heldKeys.delete(id);
   if (i !== undefined && ![...heldKeys.values()].includes(i))
     ui.querySelector(`[data-key="${i}"]`)?.classList.remove("held");
 }
+function drag(e: PointerEvent) {
+  const el = ui.querySelector<HTMLElement>(".stick");
+  if (!el || stick !== e.pointerId) return;
+  const r = el.getBoundingClientRect();
+  const x = ((e.clientX - r.left - r.width / 2) / r.width) * 3,
+    y = ((e.clientY - r.top - r.height / 2) / r.width) * 3;
+  const d = Math.max(1, Math.hypot(x, y));
+  sx = x / d;
+  sy = y / d;
+  el.querySelector("div")!.style.transform =
+    "translate(" + sx * 46 + "px," + sy * 46 + "px)";
+}
+ui.onpointermove = drag;
 ui.onpointerdown = (e) => {
+  const pad = (e.target as Element).closest<HTMLElement>(".stick");
+  if (pad && stick < 0) {
+    stick = e.pointerId;
+    pad.setPointerCapture(stick);
+    drag(e);
+    return;
+  }
   let el = (e.target as Element).closest<HTMLElement>("[data-key]");
   if (el) {
     e.preventDefault();
@@ -466,14 +584,22 @@ ui.onpointerdown = (e) => {
 };
 window.onpointerup = window.onpointercancel = (e) =>
   release(String(e.pointerId));
-const aliases: Record<string, string> = {
-  arrowleft: "a",
-  arrowright: "d",
-  arrowup: "s",
-  arrowdown: "s",
-  w: "s",
-};
+const arrows = [
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+];
 window.onkeydown = (e) => {
+  if (mode === "fight" && arrows.includes(e.code)) {
+    directions.add(e.code);
+    e.preventDefault();
+    return;
+  }
   if (mode === "fight" && e.code === "Space") {
     e.preventDefault();
     if (!e.repeat) press(7, e.code);
@@ -488,7 +614,7 @@ window.onkeydown = (e) => {
     return;
   }
   let k = e.key.toLowerCase(),
-    i = keys.indexOf(aliases[k] || k);
+    i = keys.indexOf(k);
   if (mode === "fight" && i >= 0) {
     e.preventDefault();
     press(i, e.code);
@@ -501,11 +627,9 @@ window.onblur = () => {
 };
 class Ring extends Phaser.Scene {
   bg!: Phaser.GameObjects.Image;
-  player!: Phaser.GameObjects.Image;
   enemy!: Phaser.GameObjects.Image;
-  spark!: Phaser.GameObjects.Graphics;
-  detail!: Phaser.GameObjects.Graphics;
-  timer = 0;
+  layer!: Phaser.GameObjects.Image;
+  view!: Ringside;
   acc = 0;
   preload() {
     this.load.spritesheet("env", "/env.png", {
@@ -521,97 +645,23 @@ class Ring extends Phaser.Scene {
     scene = this;
     this.bg = this.add.image(0, 0, "env").setOrigin(0);
     this.enemy = this.add.image(0, 0, "people").setOrigin(0.5, 0.2);
-    this.player = this.add.image(0, 0, "people").setOrigin(0.5, 0.2);
-    this.detail = this.add.graphics();
-    this.spark = this.add.graphics();
+    const tex = this.textures.createCanvas("ring", 480, 270)!;
+    this.view = new Ringside(
+      tex.context,
+      this.textures.get("env").getSourceImage() as HTMLImageElement,
+    );
+    this.layer = this.add.image(0, 0, "ring").setOrigin(0);
     home();
-  }
-  paint() {
-    const src = this.textures
-      .get("people")
-      .getSourceImage() as HTMLImageElement;
-    this.player.setTexture("people");
-    if (this.textures.exists("kit")) this.textures.remove("kit");
-    let tex = this.textures.createCanvas("kit", 2592, 360)!,
-      ctx = tex.context;
-    ctx.drawImage(src, 0, 0);
-    let img = ctx.getImageData(0, 0, 2592, 360),
-      d = img.data;
-    const palette = [
-      [0x82172c, 0xec2934, 0xff7951],
-      [0x233593, 0x2669e8, 0x69dbff],
-      [0x086064, 0x04ae97, 0x95ffcc],
-      [0x992f14, 0xff9820, 0xffec72],
-      [0x332641, 0x604779, 0xc59fff],
-      [0x74789b, 0xeee7d4, 0xffffff],
-    ];
-    for (let i = 0; i < d.length; i += 4) {
-      let rgb = d[i] * 65536 + d[i + 1] * 256 + d[i + 2];
-      for (let j = 0; j < 2; j++) {
-        let ix = palette[j].indexOf(rgb);
-        if (ix < 0) continue;
-        let n = palette[j ? hero.shorts : hero.glove][ix];
-        d[i] = n >> 16;
-        d[i + 1] = (n >> 8) & 255;
-        d[i + 2] = n & 255;
-        break;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    tex.refresh();
-    for (let j = 0; j < 36; j++)
-      tex.add(j, 0, (j % 18) * 144, Math.floor(j / 18) * 180, 144, 180);
-    this.player.setTexture("kit", 0);
-  }
-  flash(self: boolean, body: boolean) {
-    let x = self ? 219 : 248,
-      y = (self ? 157 : 81) + (body ? 48 : 0);
-    this.spark.clear();
-    for (let i = 0; i < 11; i++) {
-      let a = i * 2.4,
-        r = 14 + i * 2;
-      this.spark
-        .fillStyle(i % 2 ? 0xffcb32 : 0xffffff)
-        .fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r, 4, 3);
-    }
-    this.timer = 110;
-  }
-  pose(x: Boxer) {
-    if (b.phase === "end")
-      return !b.result
-        ? 0
-        : (x === b.a) === b.result > 0
-          ? Math.floor(b.clock * 3) % 2
-            ? 33
-            : 16
-          : b.method === "Decision"
-            ? 17
-            : 15;
-    if (b.phase === "down" && b.freeze > 0 && x !== b.fallen) return x.frame;
-    if (b.phase === "down" && x === b.fallen) {
-      const t =
-        b.rise < 10 && x.rd < 3
-          ? Math.min(b.clock, b.rise * 0.6 - b.clock)
-          : b.clock;
-      return t < 0.13 ? 13 : t < 0.28 ? 17 : t < 0.53 ? 14 : 15;
-    }
-    if (b.phase === "down") return 0;
-    return b.phase === "fight" ? x.frame : 0;
   }
   update(time: number, delta: number) {
     if (!mode || paused) return;
-    this.detail.clear();
-    let fight = mode === "fight" || mode === "pause" || mode === "result";
-    this.bg.setFrame(
-      mode === "gym" || mode === "profile" ? 3 : Math.floor(time / 220) % 3,
-    );
-    this.enemy.setVisible(fight || mode === "home" || mode === "select");
-    this.player.setVisible(fight);
-    if (this.timer > 0) {
-      this.timer -= delta;
-      if (this.timer <= 0 || !fight) this.spark.clear();
-    }
+    const fight = mode === "fight" || mode === "result";
+    this.layer.setVisible(fight);
+    this.enemy.setVisible(mode === "home" || mode === "select");
     if (!fight) {
+      this.bg.setFrame(
+        mode === "gym" || mode === "profile" ? 3 : Math.floor(time / 220) % 3,
+      );
       this.enemy
         .setFrame(
           (mode === "select" ? index + 1 : 7) * 36 +
@@ -621,6 +671,10 @@ class Ring extends Phaser.Scene {
         .setPosition(353, mode === "select" ? 13 : 24);
       return;
     }
+    const dir = (l: string, k: string) =>
+      Number(directions.has(l) || directions.has(k));
+    b.mx = sx + dir("ArrowRight", "KeyD") - dir("ArrowLeft", "KeyA");
+    b.my = sy + dir("ArrowDown", "KeyS") - dir("ArrowUp", "KeyW");
     if (mode === "fight" && !paused) {
       this.acc += Math.min(90, delta);
       while (this.acc >= 1000 / 120) {
@@ -631,80 +685,7 @@ class Ring extends Phaser.Scene {
       updateHUD();
       if (b.phase === "end" && b.clock > 1.7) result();
     }
-    const f = this.pose(b.a),
-      e = this.pose(b.b);
-    const live = b.phase === "fight" || (b.phase === "down" && b.freeze > 0);
-    const motion = (x: Boxer) => (live ? x.extension : 0);
-    const l = motion(b.a),
-      r = motion(b.b);
-    const down = (n: number) =>
-      n === 15 ? 1 : n === 14 ? 0.55 : n === 17 ? 0.18 : 0;
-    const breath = (x: Boxer) =>
-      live && x.state === "idle"
-        ? Math.sin(x.age * (x.tired ? 10 : 6)) * (x.tired ? 3 : 1)
-        : 0;
-    const kick = (x: Boxer) => (live ? x.direction * x.recoil * 36 : 0);
-    const slip = (x: Boxer) =>
-      live && (x.state === "left" || x.state === "right")
-        ? (x.state === "left" ? -1 : 1) *
-          Math.sin(Math.PI * Math.min(1, x.age / 0.48)) *
-          13
-        : 0;
-    let depth = 1.32 - (b.distance - 0.91) * 0.8;
-    this.enemy
-      .setFrame((index + 1) * 36 + e)
-      .setScale(depth + (1.49 - depth) * r)
-      .setPosition(
-        251 +
-          down(e) * 49 -
-          25 * r +
-          kick(b.b) +
-          slip(b.b) +
-          Math.sin(b.clock * 2) * 3,
-        49 + 45 * r + breath(b.b),
-      );
-    this.player
-      .setFrame(f)
-      .setScale(1.53)
-      .setPosition(
-        208 + 38 * l - down(e) * 38 + kick(b.a) + slip(b.a),
-        137 - 94 * down(f) - 33 * l + breath(b.a),
-      );
-    if (live) {
-      this.wear(b.b, this.enemy, e);
-      this.wear(b.a, this.player, f);
-      if (b.slow > 0)
-        this.detail.lineStyle(3, 0x62ebff, 0.75).strokeRect(2, 2, 476, 266);
-    }
-  }
-  wear(x: Boxer, s: Phaser.GameObjects.Image, f: number) {
-    if (x.state !== "idle" && x.state !== "guard") return;
-    const k = s.scaleX;
-    const px =
-      s.x +
-      (f === 31 || f === 32
-        ? -3
-        : x === b.a || f === 10
-          ? 0
-          : [-3, 4, 0, 2, -4, 3][index]) *
-        k;
-    const py = s.y + (f === 31 ? 6 : f === 32 ? 10 : f === 1 ? 2 : 0) * k;
-    if (x.hp < 72 && x === b.b) {
-      this.detail.fillStyle(0x772844, 0.85).fillRect(px - 12, py + 29, 8, 4);
-      if (x.hp < 40) this.detail.fillRect(px + 5, py + 30, 7, 3);
-    }
-    if (x.tired || x.sp < 58)
-      for (let j = 0; j < (x.tired ? 4 : 2); j++) {
-        let t = (b.clock * 1.45 + j * 0.27) % 1;
-        this.detail
-          .fillStyle(0xb1eeff, 1 - t * 0.7)
-          .fillRect(
-            px + (j % 2 ? 1 : -1) * (15 + j) * k,
-            py + (12 + t * 29) * k,
-            2,
-            4,
-          );
-      }
+    if (mode !== "result") this.view.draw(b, hero, delta);
   }
 }
 new Phaser.Game({

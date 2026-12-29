@@ -538,3 +538,183 @@ td {
 .hud[data-wear="2"] .pic:after {
   box-shadow: 27px 2px #7c2f54;
 }
+/* Fluid Boxing • central mat, independent thumb zones */
+.hud {
+  top: 4px;
+  transform-origin: left top;
+  transform: scale(0.82);
+  height: 81px;
+}
+.hud:nth-child(2) {
+  left: 606px !important;
+}
+.timer {
+  top: 4px;
+  font-size: 34px;
+  line-height: 0.87;
+}
+.pause {
+  top: 8px;
+}
+.stick {
+  position: absolute;
+  bottom: 27px;
+  left: 12px;
+  width: 158px;
+  height: 158px;
+  border-radius: 50%;
+  background: radial-gradient(#171c3cd9, #14112ae3);
+  border: 3px solid #8499c8;
+  box-shadow: inset 0 0 0 10px #22234099;
+  display: grid;
+  place-items: center;
+}
+.stick:before,
+.stick:after {
+  content: "";
+  position: absolute;
+  width: 90%;
+  height: 2px;
+  background: #6682b4;
+}
+.stick:after {
+  transform: rotate(90deg);
+}
+.stick div {
+  background: linear-gradient(#798bb7, #455582);
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 3px solid #c3d6f5;
+  z-index: 1;
+  box-shadow: 0 4px #131930;
+}
+.defend,
+.punches {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 174px;
+  bottom: 22px;
+  right: 6px;
+}
+.defend {
+  bottom: 204px;
+  right: auto;
+  left: 6px;
+}
+.defend button,
+.punches button,
+.target {
+  border-radius: 13px;
+  padding: 4px 0 0;
+  font-size: 21px;
+  height: 78px;
+  background: #15142bea;
+  border: 2px solid #99a3bb;
+  width: 84px;
+}
+.defend span,
+.punches span {
+  display: block;
+  color: #ffbf38;
+  font-size: 25px;
+}
+.defend button:last-child,
+.punches button:first-child,
+.target {
+  width: 174px;
+  grid-column: 1/3;
+  height: 65px;
+  font-size: 25px;
+}
+[data-key="8"] span,
+[data-key="6"] span {
+  display: inline;
+  margin-right: 12px;
+}
+.punches button.ready {
+  border-color: #50ffe4;
+  color: #50ffe4;
+}
+.target {
+  top: auto;
+  bottom: 268px;
+  right: 6px;
+  transform: none;
+  color: #76e9ff;
+}
+.defend button {
+  border-color: #84baf7;
+}
+.punches button.held,
+.defend button.held {
+  background: #b33738;
+}
+.signal,
+.combo,
+.notice {
+  top: 78px;
+  left: auto;
+  right: 6px;
+  min-width: 0;
+  width: 174px;
+  font-size: 23px;
+  padding: 8px 1px 6px;
+  transform: none;
+}
+.combo {
+  left: 6px;
+  right: auto;
+}
+.notice {
+  left: 50%;
+  right: auto;
+  top: 9px;
+  transform: translateX(-50%);
+  width: 172px;
+  font-size: 37px;
+  padding: 13px 0 9px;
+}
+.rise {
+  position: absolute;
+  right: 6px;
+  bottom: 22px;
+  background: #151329;
+  width: 174px;
+  padding-top: 10px;
+  height: 245px;
+}
+.rise button {
+  color: #231127;
+  background: #ffc344;
+  width: 100%;
+  height: 180px;
+  font-size: 39px;
+}
+.rise > div {
+  margin: 5px 0 14px;
+  background: #413958;
+  height: 20px;
+}
+.rise > div div {
+  background: #5ee9c1;
+  height: 100%;
+}
+.bar button {
+  padding-inline: 13px;
+}
+.panel:has(table) td {
+  font-size: 21px;
+  padding-block: 1px;
+}
+.panel:has([data-action="quickstance"]) .row {
+  margin-block: 8px;
+}
+@media (pointer: coarse) {
+  .defend span,
+  .punches span {
+    display: none;
+  }
+}
