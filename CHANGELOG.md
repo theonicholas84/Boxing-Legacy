@@ -1,3 +1,11 @@
+# V0.2 — Combat Evolution
+
+- Combo empat hit, target kepala atau badan, guard break, jangkauan pukulan berbeda dan pemulihan yang bisa dipotong.
+- Dodge langsung aktif, perfect dodge, slow motion, buffer input dan counter. AI Santai, Normal dan Pro.
+- Atlas bertambah dari 18 ke 36 frame per karakter. Pose lelah, guard turun, perubahan posisi kepala dan badan, memar, keringat, napas, transisi pukulan, bangkit dan selebrasi.
+- Hit-stop, suara benturan baru, bar persiapan lawan, indikator guard, statistik combo dan perfect dodge, serta target sentuh.
+- Career Mode, Quick Fight, kunci penyimpanan dan format save versi 1 dipertahankan.
+
 # V0.1 — Rilis awal
 
 - Pertarungan real-time, empat pukulan, guard, dodge, counter, stamina, jarak dan reaksi benturan.

@@ -2,6 +2,7 @@ export const settings = {
   effects: 65,
   crowd: 30,
   shake: true,
+  difficulty: 1,
   ...JSON.parse(localStorage.getItem("bl.options") || "{}"),
 };
 let ctx: AudioContext, noise: AudioBuffer, cheer: AudioBuffer;
@@ -71,7 +72,16 @@ export function sound(id: string) {
       play(f, f, 1, 0.16);
       if (id === "Win") play(f, f, 1, 0.15, 0.29);
     }
-  else if (id === "Menu") play(390, 860, 0.09, 0.25);
+  else if (id === "Perfect") {
+    play(0, 1400, 0.36, 0.4);
+    play(1280, 420, 0.3, 0.14);
+  } else if (id === "Break") {
+    play(0, 6700, 0.22, 0.64);
+    play(240, 38, 0.26, 0.83);
+  } else if (id === "Body") {
+    play(124, 28, 0.22, 0.83);
+    play(0, 870, 0.15, 0.43);
+  } else if (id === "Menu") play(390, 860, 0.09, 0.25);
   else if (["Miss", "Dodge"].includes(id)) play(0, 900, 0.21, 0.32);
   else {
     play(170, 40, 0.18, 0.7);

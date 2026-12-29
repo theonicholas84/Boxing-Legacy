@@ -12,4 +12,4 @@ createServer(async(req,res)=>{
  const data=await readFile(new URL("./dist/"+file,import.meta.url));
  res.writeHead(200,{"Content-Type":types[extname(file)]||"application/octet-stream","Cache-Control":"no-cache"});res.end(data);
  }catch{res.writeHead(404).end()}
-}).listen(4182,"127.0.0.1",()=>console.log("BOXING LEGACY V0.1 • http://127.0.0.1:4182  • Ctrl+C untuk keluar"))
+}).listen(4182,"127.0.0.1",()=>console.log("BOXING LEGACY V0.2 — Combat Evolution • http://127.0.0.1:4182  • Ctrl+C untuk keluar"))

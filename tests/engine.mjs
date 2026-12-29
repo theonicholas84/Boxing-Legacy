@@ -111,3 +111,74 @@ test("career save, fatigue, cap, championship", () => {
   assert.equal(c.ko, 6);
   assert.deepEqual(load({ getItem: () => JSON.stringify(c) }), c);
 });
+test("instant dodge, edge of safe window and perfect slow motion", () => {
+  for (const [age, evade, perfect] of [
+    [0, true, true],
+    [0.13, true, true],
+    [0.18, true, false],
+    [0.41, true, false],
+    [0.42, false, false],
+  ]) {
+    const b = sim();
+    b.a.act(4);
+    b.a.age = age;
+    b.b.act(0);
+    b.impact(b.b, b.a);
+    assert.equal(b.a.hp === 100, evade);
+    assert.equal(b.slow > 0, perfect);
+    if (perfect) {
+      b.advance(0.01);
+      assert.ok(b.clock < 0.005);
+    }
+  }
+});
+test("freeze holds exact impact and buffers a body follow-up", () => {
+  const b = sim();
+  b.input(0);
+  while (!b.freeze) b.advance(1 / 120);
+  assert.equal(b.a.frame, 3);
+  const t = b.time;
+  b.body = true;
+  b.input(1);
+  b.body = false;
+  b.advance(0.01);
+  assert.equal(b.time, t);
+  for (let i = 0; i < 50; i++) b.advance(1 / 120);
+  assert.equal(b.a.combo, 2);
+  assert.equal(b.a.bodyHits, 1);
+  assert.ok(b.b.sp < 100);
+  b.input(2);
+  run(b, 0.45);
+  assert.equal(b.a.best, 3);
+});
+test("body hit trades health damage for stamina, guard break opens a punish", () => {
+  const a = sim(),
+    b = sim();
+  a.input(2);
+  b.body = true;
+  b.input(2);
+  run(a, 0.31);
+  run(b, 0.31);
+  assert.ok(a.b.hp < b.b.hp && a.b.sp > b.b.sp);
+  const c = sim();
+  c.b.act(6);
+  c.b.integrity = 38;
+  c.input(2);
+  run(c, 0.31);
+  assert.equal(c.b.state, "broken");
+  assert.equal(c.a.breaks, 1);
+  assert.equal(c.b.act(6), false);
+  run(c, 0.9);
+  assert.ok(c.b.integrity > 0);
+});
+test("one simulation at different display refresh rates", () => {
+  const results = [30, 60, 120].map((rate) => {
+    const b = sim();
+    b.input(2);
+    for (let frame = 0; frame < rate; frame++)
+      for (let i = 0; i < 120 / rate; i++) b.advance(1 / 120);
+    return [b.a.sp, b.b.hp, b.time];
+  });
+  assert.deepEqual(results[0], results[1]);
+  assert.deepEqual(results[1], results[2]);
+});

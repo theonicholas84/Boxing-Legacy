@@ -258,7 +258,7 @@ input[type="range"] {
 .pic {
   display: inline-block;
   background: url(/people.png) no-repeat;
-  background-size: 5184px 2880px;
+  background-size: 5184px 5760px;
   width: 58px;
   height: 60px;
   image-rendering: pixelated;
@@ -273,10 +273,10 @@ input[type="range"] {
   background: #ff4d44;
   border-top: 3px solid #ff9473;
 }
-.track:last-child {
+.track:nth-last-child(2) {
   height: 9px;
 }
-.track:last-child div {
+.track:nth-last-child(2) div {
   background: #49dbc9;
   border-color: #aafff1;
 }
@@ -410,4 +410,131 @@ td {
     30% 82%,
     0 82%
   );
+}
+.hud {
+  height: 82px;
+  box-shadow: 0 3px #282440;
+}
+.guardLabel {
+  float: right;
+  font-size: 15px;
+  letter-spacing: 1px;
+  margin-top: 6px;
+  color: #ffc64c;
+}
+.track:last-child {
+  height: 5px;
+  background: #674435;
+}
+.track:last-child div {
+  background: #ffc447;
+  border: 0;
+}
+.target,
+.combo,
+.signal {
+  position: absolute;
+  transform: skew(-6deg);
+  text-align: center;
+  line-height: 1;
+}
+.target {
+  right: 17px;
+  bottom: 202px;
+  background: #17132aed;
+  color: #78e9fa;
+  width: 205px;
+  height: 61px;
+  font-size: 29px;
+  border-color: #629ec4;
+}
+.target.body {
+  color: #ffd75e;
+  border-color: #ffad27;
+}
+.combo {
+  top: 116px;
+  left: 44px;
+  background: #121127;
+  padding: 10px 15px 4px;
+  color: #60fff2;
+  font-size: 30px;
+  box-shadow: -5px 0 #5efbee;
+}
+.combo:empty {
+  display: none;
+}
+.signal {
+  left: auto;
+  top: 116px;
+  right: 40px;
+  min-width: 165px;
+  padding: 10px 12px;
+  font-size: 29px;
+}
+.signal:after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--progress);
+  height: 6px;
+  background: #ff6846;
+}
+.pad button {
+  height: 82px;
+  width: 104px;
+  background: #171125dc;
+  border-radius: 15px;
+}
+.pad button[data-key="6"] {
+  width: 162px;
+  left: 29px !important;
+}
+.pad button[data-key="4"],
+.pad button[data-key="5"] {
+  background: #182343eb;
+  border-color: #76cbf2;
+}
+.pad button[data-key].held {
+  background: #ba4131;
+}
+@media (pointer: coarse) {
+  .pad button span {
+    display: none;
+  }
+  .pad button {
+    font-size: 24px;
+  }
+  .pad button[data-key="3"] {
+    font-size: 22px;
+  }
+}
+.panel:has(table) {
+  padding: 14px 28px;
+}
+.panel:has(table) h2 {
+  margin: 5px 0;
+  font-size: 47px;
+}
+.panel:has(table) td {
+  padding: 2px 10px;
+  font-size: 22px;
+}
+.panel:has(table) .actions {
+  margin-top: 10px;
+}
+.hud[data-wear="1"] .pic:after,
+.hud[data-wear="2"] .pic:after {
+  content: "";
+  display: block;
+  position: relative;
+  left: 9px;
+  top: 42px;
+  width: 11px;
+  height: 5px;
+  background: #923555;
+}
+.hud[data-wear="2"] .pic:after {
+  box-shadow: 27px 2px #7c2f54;
 }
