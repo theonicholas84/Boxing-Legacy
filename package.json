@@ -1,0 +1,22 @@
+{
+  "name": "boxing-legacy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && node tools/cache.mjs",
+    "test": "node --experimental-strip-types --test tests/*.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/press-start-2p": "^6.0.0",
+    "@fontsource/teko": "^6.0.0",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "typescript": "5.8",
+    "vite": "^6.4.6"
+  }
+}
