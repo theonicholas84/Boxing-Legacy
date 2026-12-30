@@ -1,0 +1,108 @@
+import { Bout } from "./engine.ts";
+import { adjusted, type Fighter, type Look, roster } from "./roster.ts";
+export type Entrant = Look & {
+  name: string;
+  stance: string;
+  stats: number[];
+  style: number;
+};
+export type Card = {
+  left: Entrant;
+  right: Fighter;
+  arena: number;
+  rounds: number;
+  difficulty: number;
+  fatigue: number;
+  title: string;
+};
+export function makeBout(card: Card) {
+  const { left, right, arena, rounds, difficulty, fatigue, title } = card;
+  const skill = Math.min(
+    5,
+    Math.max(0, Math.floor((right.stats[4] - 35) / 10)),
+  );
+  const b = new Bout(
+    adjusted(left.stats, left.div, left.build, fatigue),
+    skill,
+    difficulty,
+    left.stance,
+  );
+  // Longer cards reward sustained pressure and winning on points.
+  b.damageScale =
+    rounds < 3
+      ? 1
+      : rounds === 3
+        ? 0.78
+        : rounds === 6
+          ? 0.6
+          : rounds === 8
+            ? 0.53
+            : 0.46;
+  b.rounds = rounds;
+  b.arena = arena;
+  b.title = title;
+  b.style = ["Out-boxer", "Brawler", "Counterpuncher", "Boxer-puncher"][
+    right.style
+  ];
+  b.pressure = right.tendency;
+  b.b.lead = right.stance === "Southpaw" ? 1 : -1;
+  b.b.stats = adjusted(right.stats, right.div, right.build);
+  b.a.style = left.style;
+  b.b.style = right.style;
+  b.a.look = left;
+  b.b.look = right;
+  b.a.sp = Math.max(55, 100 - fatigue * 0.52);
+  b.a.hp = Math.max(78, 100 - Math.max(0, fatigue - 50) * 0.4);
+  return b;
+}
+export class Quick {
+  div = 0;
+  left = 0;
+  right = 1;
+  arena = 1;
+  rounds = 3;
+  difficulty = 1;
+  stance = "";
+  get card(): Card {
+    const list = roster(this.div),
+      left = list[this.left];
+    return {
+      left: { ...left, stance: this.stance || left.stance },
+      right: list[this.right],
+      arena: this.arena,
+      rounds: this.rounds,
+      difficulty: this.difficulty,
+      fatigue: 0,
+      title: "",
+    };
+  }
+  change(k: string, n: number) {
+    switch (k) {
+      case "div":
+        this.div = n;
+        this.stance = "";
+        break;
+      case "left":
+        this.left = n;
+        this.stance = "";
+        if (this.right === n) this.right = (n + 1) % 22;
+        break;
+      case "right":
+        this.right = n;
+        if (this.left === n) {
+          this.left = (n + 1) % 22;
+          this.stance = "";
+        }
+        break;
+      case "arena":
+        this.arena = n;
+        break;
+      case "rounds":
+        this.rounds = n;
+        break;
+      case "difficulty":
+        this.difficulty = n;
+        break;
+    }
+  }
+}

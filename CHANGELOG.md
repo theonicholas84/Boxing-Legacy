@@ -1,3 +1,17 @@
+# V0.4 — Road to Glory
+
+30 Desember 2026 · Dikembangkan dari Fluid Boxing V0.3.
+
+- Sprite artikulasi 2D baru untuk postur, arah, tangan depan dan belakang, kaki, bahu, pinggang, rambut, corak kulit dan kostum. Perbaikan lintasan hook dan uppercut, sinkronisasi gerak, efek fatigue, kedalaman guard, knockdown dan bangkit.
+- Empat fighting style. AI mengamati pola pukulan yang sudah terlihat, mengatur tekanan dan jarak serta bereaksi dengan jeda. Jangkauan bergantung pada bentang lengan dan jenis pukulan. Jarak clinch mengikuti arah serta ukuran tubuh.
+- Tiga arena, variasi bel dan impact, respons penonton, wasit bergerak, hitungan dan seremoni pengangkatan tangan. Intro dan seremoni dapat dilewati. Sabuk buatan sendiri tampil pada laga gelar.
+- Quick Fight mandiri dengan dua pilihan petinju, divisi, jumlah ronde, tingkat AI, stance pemain dan arena.
+- Career Hub enam tab. Piala Kota, lisensi, rekor amatir dan pro terpisah, pilihan kontrak, kemenangan regional, pertahanan wajib, unifikasi dan perpindahan kelas.
+- Kalender sembilan divisi, 198 petinju pro fiktif, enam lawan amatir, 36 daftar peringkat 1–15, kepemilikan gelar tunggal per organisasi dan divisi. Simulasi NPC mingguan dan pergantian musim.
+- Enam atribut, fatigue, tiga gym dan tiga pilihan pelatih. Transaksi untuk purse, bonus, sponsor, pengeluaran, fisioterapi, gear, kerja sampingan dan bantuan klub.
+- Autosave format 2 dan migrasi format 1 pada origin yang sama. Modul AI, roster, laga, hub, ranking, ekonomi dan penyimpanan dipisahkan.
+- Tes regresi, simulasi 216 pertandingan, uji browser desktop, emulasi sentuh, offline dan perjalanan karier. Lihat PLAYTEST.md.
+
 # V0.3 — Fluid Boxing
 
 Dikembangkan dari V0.2.1 Ringside Flow. Fondasi Phaser, TypeScript, Vite, PWA, data karakter dan sistem karier dipertahankan.

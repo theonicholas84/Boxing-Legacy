@@ -13,9 +13,12 @@ with sync_playwright() as p:
  def click(action): t.locator('[data-action="'+action+'"]').click(timeout=4500)
  click('settings')
  t.locator('[data-opt=difficulty]').select_option('2')
- click('home');click('gym');click('career')
- assert 'LUCA VALE' in t.locator('section').inner_text().upper()
- click('fight');t.wait_for_timeout(1400)
+ click('home');click('gym');click('tab2')
+ a=t.evaluate('JSON.parse(localStorage["legacy.career"])')
+ assert a['version']==2 and a['stance']=='Orthodox' and a['pro']
+ for k in ['w','l','d','xp','ko','day','energy','cash','name','shorts','glove']:assert a[k]==save[k],k
+ assert a['stats']==save['stats']+[45,45]
+ click('sign');click('skip');click('bout');click('fast');t.wait_for_timeout(500)
  t.keyboard.press('Space')
  assert 'BADAN' in t.locator('.target').inner_text().upper()
  t.locator('.target').tap()
@@ -30,6 +33,7 @@ with sync_playwright() as p:
   t.wait_for_timeout(235)
  print('RAF/s', t.evaluate('window.rate'))
  t.keyboard.press('Escape');click('gym');click('home')
- assert t.evaluate('JSON.parse(localStorage["legacy.career"])')==save
+ a=t.evaluate('JSON.parse(localStorage["legacy.career"])')
+ assert a['w']==3 and a['contract']['date']==a['day']
  assert not errors,errors
  print('V0.1 save retained; keyboard, touch, Pro and pause passed')

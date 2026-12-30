@@ -1,6 +1,6 @@
 import { Boxer, Bout } from "./engine";
 import { clamp, gap } from "./footwork";
-import type { Career } from "./career";
+import { arenas } from "./roster";
 type Point = [number, number];
 const PI = Math.PI,
   round = Math.round,
@@ -28,7 +28,8 @@ const skins = [
   "#572031 #963833 #c4613f #f59c57",
   "#39162b #682830 #ac4938 #da7642",
 ].map((x) => x.split(" "));
-const stature = (p: Boxer) => 1.12 + p.y * 0.0012;
+const stature = (p: Boxer) =>
+  1.045 + p.y * 0.0009 + (p.look.height - 165) * 0.0024;
 const screen = (p: Boxer): Point => [240 + p.x, 193 + 0.6 * p.y];
 export class Ringside {
   ctx: CanvasRenderingContext2D;
@@ -37,18 +38,34 @@ export class Ringside {
   burst = 0;
   point: Point = [0, 0];
   clock = 0;
+  reaction = 0;
+  refX = 240;
+  refY = 123;
+  arena = -1;
+  sparks = Array.from({ length: 12 }, (_, n) => ({
+    x: cos(n * 2.4),
+    y: sin(n * 2.4),
+    life: 0,
+  }));
+
   constructor(ctx: CanvasRenderingContext2D, env: HTMLImageElement) {
     this.ctx = ctx;
     this.source = env;
     ctx.imageSmoothingEnabled = false;
+    this.setArena(1);
+  }
+  setArena(n: number) {
+    if (this.arena === n) return;
+    const ctx = this.ctx;
+    this.arena = n;
     for (let i = 0; i < 3; i++) {
-      let layer = document.createElement("canvas");
+      let layer = this.grounds[i] ?? document.createElement("canvas");
       layer.width = 480;
       layer.height = 270;
       this.ctx = layer.getContext("2d")!;
       this.ctx.imageSmoothingEnabled = false;
       this.background(i);
-      this.grounds.push(layer);
+      this.grounds[i] = layer;
     }
     this.ctx = ctx;
   }
@@ -81,6 +98,26 @@ export class Ringside {
     this.box(ink, 0, 0, 480, 270);
     c.drawImage(this.source, i * 480, 0, 480, 142, 0, 0, 480, 120);
     c.drawImage(this.source, i * 480 + 245, 88, 65, 54, 324, 74, 65, 46);
+    if (this.arena === 0) {
+      this.box("#281e32", 0, 0, 480, 77);
+      for (let x = 0; x < 480; x += 48) {
+        this.box("#753a3c", x, 33, 46, 39);
+        this.box("#fa8955", x + 4, 36, 37, 32);
+        for (let j = 0; j < 4; j++)
+          this.box("#943d3d", x + 5 + j * 9, 55 + ((x + j * 5) % 9), 8, 14);
+        this.box(ink, x + 21, 36, 3, 32);
+      }
+    } else if (this.arena === 2) {
+      for (let j = 0; j < 8; j++) {
+        let x = 55 + j * 54;
+        for (let d = 0; d < 5; d++)
+          this.box(d === i ? white : gold, x + d * 6, 47, 5, 6);
+        this.box("#fff2c524", x, 53, 30, 20);
+      }
+    } else {
+      for (let j = 0; j < 8; j++)
+        this.line("#ff66ef", [10 + j * 66, 44], [28 + j * 66, 62], 3);
+    }
     const poly = (k: string, ...ps: Point[]) => {
       c.fillStyle = k;
       c.beginPath();
@@ -90,7 +127,13 @@ export class Ringside {
     poly("#293458", [95, 116], [385, 116], [438, 270], [42, 270]);
     poly("#505f93", [100, 117], [380, 117], [431, 270], [49, 270]);
     poly("#798ec1", [107, 121], [373, 121], [421, 270], [59, 270]);
-    poly("#8da2d2", [130, 128], [350, 128], [391, 258], [89, 258]);
+    poly(
+      ["#c48d75", "#8799d2", "#70abae"][this.arena],
+      [130, 128],
+      [350, 128],
+      [391, 258],
+      [89, 258],
+    );
     for (const side of [-1, 1]) {
       const x = 240 + side * 143;
       for (const [j, k] of ["#fb3750", "#f6ecd8", "#3375fa"].entries()) {
@@ -106,6 +149,7 @@ export class Ringside {
       this.line("#d0e3f7", [240 + side * 124, 124], [240 + side * 165, 264], 2);
       this.box("#aebfe3", 120, 124, 240, 2);
     }
+    c.globalAlpha = 0.6;
     this.oval("#788fc2", 240, 190, 72, 36);
     this.oval("#9fafe0", 240, 190, 68, 33);
     this.oval("#8095c9", 240, 190, 65, 30);
@@ -115,8 +159,13 @@ export class Ringside {
     c.font = "bold 36px sans-serif";
     c.textAlign = "center";
     c.fillStyle = "#a6b9e7";
-    c.fillText("B L", 0, 12);
+    c.fillText("B L", 0, 9);
+    c.fillStyle = white;
+    c.font = "bold 10px sans-serif";
+    c.fillText(arenas[this.arena].toUpperCase(), 0, 26);
+
     c.restore();
+    c.globalAlpha = 1;
     for (let j = 0; j < 2; j++) {
       let grad = c.createLinearGradient(j ? 480 : 0, 0, j ? 370 : 110, 0);
       grad.addColorStop(0, "#100e22ef");
@@ -127,28 +176,51 @@ export class Ringside {
   }
   impact(p: Boxer) {
     this.burst = 110;
+    for (const s of this.sparks) s.life = 110;
     this.point = [
       240 + p.x + cos(p.angle) * 8,
       193 + p.y * 0.6 - (p.lowHit ? 58 : 87) * stature(p) + sin(p.angle) * 5,
     ];
   }
   referee(b: Bout) {
-    let t = b.phase === "clinch" ? smooth(b.clock / 0.99) : 0;
-    const x = mix(
-        241 + sin(this.clock * 0.76) * 54,
-        240 + (b.a.x + b.b.x) / 2,
-        t,
-      ),
-      y = mix(126, 193 + 0.28 * (b.a.y + b.b.y) - 10, t);
+    let t =
+      b.phase === "clinch"
+        ? smooth(b.clock / 0.99) * (1 - smooth((b.clock - 1.36) / 0.34))
+        : 0;
+    const center = 240 + (b.a.x + b.b.x) / 2;
+    const nearSide = this.refX < 240 ? -1 : 1;
+    let goal = clamp(
+      center + nearSide * 66 + sin(this.clock * 0.9) * 28,
+      126,
+      354,
+    );
+    if (b.phase === "down")
+      goal = clamp(240 + b.fallen.x + (b.fallen.x > 0 ? -60 : 60), 130, 350);
+    for (const q of [b.a, b.b]) {
+      if (Math.abs(goal - (240 + q.x)) < 40 && q.y < 20)
+        goal = clamp(240 + q.x + (q.x > 0 ? -62 : 62), 125, 355);
+    }
+    this.refX += clamp(goal - this.refX, -1.6, 1.6);
+    this.refY += clamp(123 + Math.min(b.a.y, b.b.y) * 0.07 - this.refY, -1, 1);
+    const x = mix(this.refX, center, t),
+      y = mix(this.refY, 193 + 0.3 * (b.a.y + b.b.y) - 10, t);
     this.ctx.save();
     this.ctx.translate(x, y);
     this.ctx.scale(1.18 + t * 0.36, 1.18 + t * 0.36);
     this.ctx.translate(-x, -y);
     this.oval("#354570", x, y, 15, 4);
     for (const s of [-1, 1]) {
-      this.line(ink, [x + s * 4, y - 21], [x + s * 9, y], 6);
+      const foot = x + s * 8 + sin(this.clock * 5) * 2;
+      this.line(ink, [x + s * 4, y - 21], [foot, y], 6);
+      this.line("#37395d", [x + s * 4, y - 20], [foot, y - 3], 3);
+      this.box(ink, foot - 4, y - 1, 9, 3);
       const count =
-        b.phase === "down" && s === 1 ? 22 + sin((b.clock * PI) / 0.3) * 12 : 0;
+        b.phase === "down" &&
+        (b.fallen.rd >= 3 || (b.clock > 5.68 && b.standing < 0))
+          ? 23 + sin(b.clock * 21) * 7
+          : b.phase === "down" && s === 1
+            ? 22 + sin((b.clock * PI) / 0.3) * 12
+            : 0;
       this.line(
         "#a5c8ec",
         [x + s * 6, y - 35],
@@ -171,20 +243,29 @@ export class Ringside {
     this.box(ink, x - 4, y - 45, 2, 2);
     this.box(ink, x + 2, y - 45, 2, 2);
     this.box(ink, x - 3, y - 41, 6, 1);
+    this.box("#f5d6a7", x - 5, y - 48, 8, 2);
+    this.box("#78a4d8", x - 1, y - 33, 2, 12);
+    this.box(gold, x + 3, y - 31, 4, 4);
+    this.box(white, x - 7, y - 38, 4, 3);
+    this.box(white, x + 3, y - 38, 4, 3);
     this.ctx.restore();
   }
-  fighter(b: Bout, p: Boxer, id: number, h: Career) {
+  fighter(b: Bout, p: Boxer, id: number, ceremony = false) {
     const opponent = p === b.a ? b.b : b.a;
-    const [X, Y] = screen(p),
-      a = p.angle,
+    const [X, Y] = ceremony ? (p === b.a ? [184, 219] : [296, 219]) : screen(p),
+      a = ceremony ? PI / 2 : p.angle,
       dx = cos(a),
       dy = sin(a);
-    const [shade, dark, skin, light] = skins[[0, 1, 2, 3, 1, 2, 3][id]];
-    const [gd, g, gl] = kits[id ? [0, 1, 2, 3, 4, 5, 0][id] : h.glove];
-    const [td, tr, tl] = kits[id ? [0, 0, 4, 2, 5, 3, 3][id] : h.shorts];
+    const suit = p.look,
+      size = (suit.build - 1) * 1.45 + (suit.div - 3) * 0.33;
+    id = suit.hair;
+    const [shade, dark, skin, light] = skins[suit.skin];
+    const [gd, g, gl] = kits[suit.glove];
+    const [td, tr, tl] = kits[suit.shorts];
     const live = b.phase === "fight" || b.freeze > 0;
     const win = b.phase === "end" && (p === b.a ? b.result > 0 : b.result < 0);
     const down =
+      !ceremony &&
       p === b.fallen &&
       (b.phase === "down" || (b.phase === "end" && b.method !== "Decision"));
     const fall = down
@@ -210,14 +291,26 @@ export class Ringside {
         ? sin(PI * Math.min(1, p.age / 0.42)) * (p.state === "left" ? -1 : 1)
         : 0;
     const fatigue = p.tired ? 1 : 0;
-    const steps = live ? Math.min(1, Math.hypot(p.vx, p.vy) / 96) : 0;
+    const steps =
+      b.phase === "down" && !down && b.clock < 0.85
+        ? 0.6
+        : live
+          ? Math.min(1, Math.hypot(p.vx, p.vy) / 96)
+          : 0;
+    const pivot = clamp(p.swivel, -0.6, 0.6);
     const bob =
-      sin(this.clock * (p.tired ? 9 : 5) + id) * (1 + fatigue * 1.6) +
+      sin(this.clock * (p.tired ? 9 : 4.3 + p.style * 0.5) + id) *
+        (1 + fatigue * 1.6) +
       steps * Math.abs(sin(p.gait)) * 3;
     const recoil = live ? sin((PI * p.recoil) / 0.175) : 0;
-    const tilt = slip * 13 + recoil * p.direction * (p.lowHit ? 4 : 9);
+    const tilt =
+      slip * 13 +
+      pivot * 5 +
+      sin(this.clock * 3 + id) * (p.style === 2 ? 2 : 0.8) +
+      recoil * p.direction * (p.lowHit ? 4 : 9);
     const sink =
       65 * fall +
+      (p.style === 1 ? 3 : 0) +
       Math.abs(slip) * 10 +
       fatigue * 4 +
       bob +
@@ -226,12 +319,13 @@ export class Ringside {
       extend * (p.body ? 6 : 0);
     const lean =
       2 +
-      extend * 9 +
+      extend * [7, 11, 7, 6][p.move] +
       clinch * 7 -
       4 * wind -
       recoil * (p.lowHit ? -3 : 6) -
       fall * 14;
-    const twist = extend * p.hand * 7 - wind * p.hand * 3;
+    const twist =
+      extend * p.hand * [4, 8, 11, 7][p.move] - wind * p.hand * 4 + pivot * 6;
     const pos = (f: number, s: number, z: number): Point => [
       X + dx * f - dy * s,
       Y + (dy * f + dx * s) * 0.6 - z * stature(p),
@@ -241,35 +335,64 @@ export class Ringside {
       this.line(d, A, B, w + 1);
       this.line(k, [A[0] - 1, A[1] - 1], [B[0] - 1, B[1] - 1], w - 3);
     };
-    const hip = pos(0, tilt * 0.25, 44 - sink * 0.56);
+    const hip = pos(extend * 3, tilt * 0.32 + twist * 0.36, 45 - sink * 0.6);
     const neck = pos(lean, tilt, 72 - sink);
     const head = pos(
       lean + 4 - recoil * 3,
       tilt + recoil * p.direction * 4,
       87 - sink - 11 * fall,
     );
+    // Ease the knees down before rolling the torso onto the canvas.
+    if (fall > 0.08) {
+      const roll = smooth((fall - 0.08) / 0.8);
+      neck[0] = mix(neck[0], X + 15, roll);
+      neck[1] = mix(neck[1], Y - 12, roll);
+      head[0] = mix(head[0], X + 29, roll);
+      head[1] = mix(head[1], Y - 9, roll);
+      hip[0] = mix(hip[0], X - 11, roll);
+      hip[1] = mix(hip[1], Y - 7, roll);
+    }
     const sides = dx > 0 ? [-1, 1] : [1, -1];
     this.oval("#465888", X, Y, 28 + fall * 12, 7);
     this.oval("#283962", X, Y, 19, 4);
     if (fall > 0.88) {
       const fx = clamp(X, 121, 359);
-      this.oval(ink, fx, Y - 5, 44, 10);
-      this.oval(dark, fx, Y - 7, 32, 8);
+      for (const s of [-1, 1]) {
+        limb([fx - 12, Y - 6], [fx - 37, Y - 7 + s * 7], 8);
+        this.oval(ink, fx - 40, Y - 7 + s * 7, 6, 5);
+        this.box(white, fx - 42, Y - 9 + s * 7, 6, 2);
+      }
+      this.oval(dark, fx + 8, Y - 7, 22, 8);
       this.oval(skin, fx + 7, Y - 10, 14, 4);
       this.box(tr, fx - 22, Y - 14, 17, 14);
       this.box(white, fx - 8, Y - 14, 4, 13);
       this.oval(ink, fx + 29, Y - 8, 11, 10);
+      if (id !== 3)
+        this.oval(
+          id === 4 ? "#84311b" : ink,
+          fx + 36,
+          Y - 10,
+          5,
+          id === 1 ? 10 : 8,
+        );
       this.oval(gd, fx + 15, Y - 2, 9, 7);
       this.oval(g, fx + 14, Y - 4, 7, 4);
+      this.oval(skin, fx + 30, Y - 7, 8, 6);
+      this.box(ink, fx + 28, Y - 10, 5, 2);
+      this.box(white, fx + 33, Y - 6, 3, 2);
+      this.oval(g, fx + 3, Y - 17, 7, 6);
+      this.box(gl, fx, Y - 21, 5, 2);
       return;
     }
     for (const s of sides) {
       const lead = s === p.lead,
         phase = sin(p.gait) * s;
       const foot = pos(
-        (lead ? 13 : -13) + extend * (lead ? 5 : 3),
-        s * 12,
-        Math.max(0, phase) * 5 * steps,
+        (lead ? 14 : -14) +
+          extend * (lead ? [6, 4, 2, 3][p.move] : [0, 6, 4, 5][p.move]) +
+          pivot * s * 6,
+        s * (12 + size) + (lead ? 0 : twist * 0.55),
+        Math.max(0, phase) * 6 * steps + (lead ? 0 : extend * 3),
       );
       foot[0] += p.vx * 0.063 * phase;
       foot[1] += p.vy * 0.042 * phase;
@@ -278,8 +401,15 @@ export class Ringside {
         s * 11,
         22 - sink * 0.23 + Math.max(0, phase) * 3,
       );
-      limb(foot, knee, 10);
-      limb(knee, hip, 15, tr, td);
+      if (fall > 0) {
+        const roll = smooth(fall / 0.9);
+        foot[0] = mix(foot[0], X - 40, roll);
+        foot[1] = mix(foot[1], Y - 5 + s * 6, roll);
+        knee[0] = mix(knee[0], X - 24, roll);
+        knee[1] = mix(knee[1], Y - 8 + s * 6, roll);
+      }
+      limb(foot, knee, 9 + size);
+      limb(knee, hip, 14 + size, tr, td);
       this.line(
         tl,
         [hip[0] + s * 6, hip[1]],
@@ -296,7 +426,7 @@ export class Ringside {
       );
       this.box(tl, foot[0] - 3, foot[1] - 5, 6, 2);
     }
-    this.box(ink, hip[0] - 16, hip[1] - 10, 33, 18);
+    this.box(ink, hip[0] - 15 - size, hip[1] - 10, 31 + 2 * size, 17);
     this.box(td, hip[0] - 15, hip[1] - 8, 31, 14);
     this.box(tr, hip[0] - 14, hip[1] - 6, 23, 12);
     this.box(white, hip[0] - 15, hip[1] - 8, 31, 5);
@@ -307,22 +437,26 @@ export class Ringside {
         load = s === p.hand ? wind : 0;
       const shoulder = pos(
         lean + (lead ? 5 : -4) + twist * s,
-        tilt + s * 14,
+        tilt + s * (14 + size),
         69 - sink,
       );
       const reach = Math.min(p.reach, gap(b.a, b.b)) - 10;
       let forward = mix(
-        lean + (lead ? 20 : 13) + guard * 4 - load * 5,
+        lean +
+          (lead ? 18 + (p.style === 0 ? 3 : 0) : 13) +
+          guard * 3 -
+          load * 5,
         reach,
         punch,
       );
-      let offset = mix(tilt + s * (15 - guard * 4), s * 2, punch);
+      let offset = mix(tilt + s * (14 + size - guard * 5), s * 2, punch);
       let height = mix(
-        76 +
-          (lead ? -2 : 1) -
+        79 +
+          (lead ? (p.style === 0 ? -7 : -3) : 2) -
           sink +
-          guard * 8 -
-          fatigue * 9 -
+          guard * 5 -
+          (1 - p.integrity / 100) * (guard ? 2 : 6) -
+          fatigue * (guard ? 4 : 10) -
           load * (p.move === 3 ? 18 : 5),
         ((p.body ? 57 : 86) * stature(opponent)) / stature(p),
         punch,
@@ -346,24 +480,47 @@ export class Ringside {
         offset = mix(offset, s * 16, clinch);
         height = mix(height, 72, clinch);
       }
-      const glove = pos(forward, offset, height);
+
       if (strike && p.move === 2 && p.hand === s)
         offset += s * 12 * sin(PI * punch);
       if (strike && p.move === 3 && p.hand === s)
         height -= 16 * sin(PI * punch);
+      if (ceremony && win) {
+        const inside = (p === b.a ? -1 : 1) === s;
+        const up = inside ? smooth((b.clock - 0.25) / 0.84) : 0;
+        height = 61 + 43 * up;
+        forward = 9;
+        offset = s * (21 + 8 * up);
+      }
+      const glove = pos(forward, offset, height);
       const elbow = pos(
-        mix(lean + 8, reach * 0.55, punch),
-        tilt + s * (19 + (p.move === 2 ? 12 : 0) * (load + punch)),
+        mix(lean + 9, reach * 0.54, punch) + clinch * 10,
+        tilt +
+          s *
+            (17 + size - guard * 4 + (p.move === 2 ? 12 : -7) * (load + punch)),
         mix(
-          53 - sink,
+          54 - sink + clinch * 11 + guard * 4,
           win ? 88 : p.body ? 55 : p.move === 3 ? 63 : 76,
           win ? 1 : punch,
         ),
       );
-      limb(shoulder, elbow, 13);
-      this.oval(skin, ...shoulder, 7, 7);
+      if (ceremony && win) {
+        elbow[1] = mix(shoulder[1], glove[1], 0.48) + 6;
+        elbow[0] = mix(shoulder[0], glove[0], 0.62);
+      }
+      if (fall > 0) {
+        const roll = smooth(fall / 0.87);
+        shoulder[0] = mix(shoulder[0], X + 10, roll);
+        shoulder[1] = mix(shoulder[1], Y - 10, roll);
+        glove[0] = mix(glove[0], X + 10 + s * 6, roll);
+        glove[1] = mix(glove[1], Y - 9 + 7 * s, roll);
+        elbow[0] = mix(elbow[0], X - 4, roll);
+        elbow[1] = mix(elbow[1], Y - 10 + s * 6, roll);
+      }
+      limb(shoulder, elbow, 12 + size);
+      this.oval(skin, ...shoulder, 7 + size, 7 + size);
       this.box(light, shoulder[0] - 4, shoulder[1] - 5, 6, 2);
-      limb(elbow, glove, 10);
+      limb(elbow, glove, 10 + size * 0.6);
       this.line(
         white,
         glove,
@@ -371,44 +528,66 @@ export class Ringside {
         10,
       );
       this.oval(ink, ...glove, 10, 10);
+      this.box(shade, elbow[0] - 2, elbow[1] + 2, 5, 2);
       this.oval(gd, ...glove, 9, 9);
       this.oval(g, glove[0] - 1, glove[1] - 2, 8, 6);
       this.box(gl, glove[0] - 5, glove[1] - 6, 7, 2);
       this.box(white, glove[0] - 5, glove[1] - 5, 3, 1);
-      this.oval(gd, glove[0] - s * 6, glove[1] + 4, 4, 4);
+      this.oval(gd, glove[0] - dx * 5, glove[1] + 4, 4, 4);
+      this.box(gl, glove[0] - dx * 5 - 2, glove[1] + 2, 4, 2);
+      this.box(gd, glove[0] - 3, glove[1] + 5, 7, 1);
     };
     // An arm pointing upstage must disappear behind the trunk and head.
     const far = (s: number) => dy * 1.12 + s * dx < 0;
     for (const s of sides) if (far(s)) arm(s);
     const waist: Point = [hip[0], hip[1] - 10];
-    limb(waist, neck, 23);
-    this.oval(ink, ...neck, 17, 11);
-    this.oval(dark, ...neck, 16, 10);
-    this.oval(skin, neck[0] - 2, neck[1] - 2, 13, 8);
-    this.box(td, hip[0] - 15, hip[1] - 2, 31, 10);
-    this.box(tr, hip[0] - 14, hip[1] - 2, 23, 8);
-    this.box(white, hip[0] - 14, hip[1] - 5, 29, 4);
-    this.box(td, hip[0] - 4, hip[1] - 5, 8, 4);
-    this.box(tl, hip[0] - 13, hip[1], 3, 6);
-    this.line(shade, [neck[0], neck[1] + 2], [waist[0], waist[1] - 2], 2);
+    // Tapered trunk follows the hip and shoulder joints independently.
+    const top = neck[1] - 5,
+      base = hip[1] - 4;
+    for (let row = 0; row < base - top; row++) {
+      const v = row / (base - top),
+        cx = mix(neck[0], hip[0], v);
+      const w = round(
+        12 +
+          size +
+          5 * sin(Math.PI * Math.min(1, v * 1.55)) -
+          Math.max(0, v - 0.7) * 3,
+      );
+      this.box(ink, cx - w - 1, top + row, 2 * w + 3, 1);
+      this.box(shade, cx - w, top + row, 2 * w + 1, 1);
+      this.box(dark, cx - w + 1, top + row, 2 * w - 3, 1);
+      this.box(skin, cx - w + 2, top + row, w * 1.37, 1);
+      if (v < 0.2) this.box(light, cx - w + 4, top + row, w * 0.8, 1);
+    }
+    const mid = neck[0] + dx * 6;
     for (const s of sides) {
       this.line(
-        light,
-        [neck[0] + s * 4, neck[1] - 5],
-        [neck[0] + s * 12, neck[1] - 3],
+        dark,
+        [mid + s * 2, neck[1] + 9],
+        [neck[0] + s * (11 + size), neck[1] + (dy < 0 ? 2 : 7)],
         2,
       );
       this.line(
-        dark,
-        [neck[0] + s * 2, neck[1] + 8],
-        [neck[0] + s * 10, neck[1] + (dy < 0 ? 2 : 6)],
+        light,
+        [neck[0] + s * 4, neck[1] - 2],
+        [neck[0] + s * (12 + size), neck[1]],
         2,
       );
+      if (dy > -0.5)
+        for (let j = 0; j < 2; j++)
+          this.box(dark, mid + (s === 1 ? 1 : -6), neck[1] + 14 + 5 * j, 5, 2);
     }
+    this.line(shade, [mid, neck[1] + 4], [hip[0] + dx * 4, waist[1]], 1);
+    this.box(ink, hip[0] - 15 - size, hip[1] - 6, 31 + 2 * size, 12);
+    this.box(tr, hip[0] - 14 - size, hip[1] - 4, 29 + 2 * size, 10);
+    this.box(white, hip[0] - 14 - size, hip[1] - 5, 29 + 2 * size, 4);
+    this.box(td, hip[0] - 5 + dx * 6, hip[1] - 5, 9, 4);
+    this.box(tl, hip[0] - 13 - size, hip[1], 3, 6);
+    this.box(td, hip[0] + 5, hip[1] + 1, 8, 2);
     const [hx, hy] = head;
     this.oval(ink, hx, hy, 12, 14);
     this.oval(dark, hx, hy, 10, 12);
-    const hair = id === 4 ? "#833221" : ink;
+    const hair = id === 4 ? "#84311b" : id === 5 ? "#503134" : ink;
     if (dy > -0.68) {
       this.oval(skin, hx + dx * 3, hy + 1, 8, 10);
       for (const side of [-1, 1]) {
@@ -437,6 +616,12 @@ export class Ringside {
       }
       if (id >= 5) this.box(id === 5 ? gl : gold, hx - 11, hy - 5, 22, 3);
     }
+    if (id === 1)
+      for (let n = -9; n <= 9; n += 5)
+        this.oval(ink, hx + n, hy - 12 + Math.abs(n) * 0.3, 4, 5);
+    if (id === 2) this.oval(ink, hx - dx * 10, hy - 12, 5, 6);
+    if (id === 5) this.box(gold, hx - 4, hy - 15, 9, 3);
+    this.oval(dark, hx - dx * 8, hy + 2, 2, 3);
     if (dy > -0.68) {
       for (const side of [-1, 1]) {
         if (side * dx < -0.55) continue;
@@ -459,23 +644,88 @@ export class Ringside {
         );
     for (const s of sides) if (!far(s)) arm(s);
   }
-  draw(b: Bout, h: Career, dt: number) {
+  ceremony(b: Bout) {
+    const t = smooth((b.clock - 0.25) / 0.84);
+    const win = b.result > 0 ? b.a : b.b;
+    const hand = b.result > 0 ? 213 : 267;
+    const y = 219 + 5 - (61 + 43 * t) * stature(win);
+    this.oval("#394461", 240, 220, 27, 5);
+    for (const s of [-1, 1]) {
+      this.line(ink, [240 + s * 7, 167], [240 + s * 14, 216], 12);
+      this.box(ink, 240 + s * 14 - 7, 214, 16, 6);
+      const up = s === -b.result;
+      const h: Point = up ? [hand, y + 9] : [240 + s * 23, 178];
+      this.line("#86acd5", [240 + s * 13, 137], h, 10);
+      this.oval("#d58d59", ...h, 5, 5);
+    }
+    this.box("#d5ecff", 225, 128, 31, 41);
+    this.box("#86acd5", 239, 135, 3, 32);
+    this.box(ink, 233, 130, 14, 5);
+    this.oval(ink, 240, 115, 13, 16);
+    this.box("#cd754c", 230, 109, 21, 17);
+    this.box("#ffae69", 232, 110, 15, 14);
+    for (const j of [-6, 3]) this.box(ink, 240 + j, 115, 4, 3);
+    this.box(ink, 237, 122, 7, 2);
+    this.fighter(b, b.a, 0, true);
+    this.fighter(b, b.b, 1, true);
+    if (b.title && b.result && b.clock > 1.2) {
+      const x = b.result > 0 ? 184 : 296;
+      this.box(ink, x - 23, 153, 47, 15);
+      this.box(
+        b.title.includes("WBA")
+          ? "#872049"
+          : b.title.includes("IBF")
+            ? "#af3734"
+            : b.title.includes("WBO")
+              ? "#325ea7"
+              : "#256560",
+        x - 21,
+        155,
+        43,
+        11,
+      );
+      for (const s of [-1, 1]) this.oval(gold, x + s * 16, 160, 4, 4);
+      this.oval("#934624", x, 160, 12, 11);
+      this.oval(gold, x, 159, 11, 10);
+      this.oval("#4c2631", x, 159, 7, 6);
+      this.box(white, x - 4, 157, 9, 3);
+      this.box(gold, x - 1, 155, 3, 9);
+    }
+  }
+  draw(b: Bout, dt: number) {
     const c = this.ctx;
     if (!b.freeze) this.clock += dt * 0.001 * (b.slow ? 0.62 : 1);
-    c.drawImage(this.grounds[Math.floor(this.clock * 5) % 3], 0, 0);
+    this.reaction = Math.max(0, this.reaction - dt);
+    c.drawImage(
+      this.grounds[Math.floor(this.clock * (this.reaction ? 10 : 4)) % 3],
+      0,
+      0,
+    );
+    if (this.reaction > 0 || b.phase === "end")
+      for (let n = 0; n < 9; n++) {
+        let x = 85 + ((n * 53 + round(this.clock * 6) * 17) % 310),
+          y = 50 + (n % 3) * 7;
+        this.box(white, x - 3, y, 7, 1);
+        this.box(white, x, y - 3, 1, 7);
+      }
+    if (b.phase === "end") {
+      this.ceremony(b);
+      return;
+    }
     if (b.phase !== "clinch") this.referee(b);
     const order = b.a.y < b.b.y ? [b.a, b.b] : [b.b, b.a];
-    for (const p of order) this.fighter(b, p, p === b.a ? 0 : b.index + 1, h);
+    for (const p of order) this.fighter(b, p, p === b.a ? 0 : b.index + 1);
     if (b.phase === "clinch") this.referee(b);
     if (this.burst > 0) {
       this.burst -= dt;
-      for (let i = 0; i < 10; i++) {
-        let angle = i * 2.4,
-          r = 22 - this.burst * 0.12;
+      for (let i = 0; i < this.sparks.length; i++) {
+        const spark = this.sparks[i];
+        spark.life -= dt;
+        const r = 20 - spark.life * 0.1;
         this.box(
           i % 2 ? gold : white,
-          this.point[0] + cos(angle) * r,
-          this.point[1] + sin(angle) * r,
+          this.point[0] + spark.x * r,
+          this.point[1] + spark.y * r,
           3,
           2,
         );

@@ -76,8 +76,8 @@ export function sound(id: string) {
   if (id === "Crowd")
     for (let i = 0; i < 6; i++) play(0, 1100 + i * 120, 0.96, 0.23, 0.14 * i);
   else if (id === "Bell" || id === "Win")
-    for (let f of [820, 1253, 2075]) {
-      play(f, f, 1, 0.16);
+    for (let f of [746, 1152, 1725, 2360]) {
+      play(f + 8, f, 1.3, 0.14);
       if (id === "Win") play(f, f, 1, 0.15, 0.29);
     }
   else if (id === "Perfect") {

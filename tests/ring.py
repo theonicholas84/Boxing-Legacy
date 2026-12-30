@@ -10,11 +10,11 @@ with sync_playwright() as p:
  def hit(k):t.locator('[data-action="'+k+'"]').click(timeout=5000)
  def shot(name):
   if os.getenv('CAPTURE'):t.screenshot(path='/tmp/'+name+'.png')
- hit('new');t.locator('select').nth(2).select_option('Southpaw');hit('start')
+ hit('new');t.locator('[data-field=stance]').select_option('1');hit('start')
  assert t.evaluate('JSON.parse(localStorage["legacy.career"]).stance')=='Southpaw'
  hit('stance');t.reload();hit('gym')
  assert t.locator('[data-action=stance]').inner_text().upper().startswith("ORTHODOX")
- hit('home');hit('quick');hit('quickstance');hit('fight')
+ hit('home');hit('quick');hit('quickstance');t.locator('[data-field=right]').select_option('2');hit('fight');hit('fast')
  t.wait_for_timeout(1450)
  assert not t.locator('.rise').is_visible()
  session=t.context.new_cdp_session(t)

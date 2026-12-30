@@ -5,8 +5,14 @@ export const clamp = (v: number, a: number, b: number) =>
   Math.max(a, Math.min(b, v));
 export const gap = (a: Boxer, b: Boxer) => Math.hypot(b.x - a.x, b.y - a.y);
 export function face(x: Boxer, y: Boxer) {
-  if (x.state !== "attack" || x.age > x.prep + 0.09)
-    x.angle = Math.atan2(y.y - x.y, y.x - x.x);
+  if (x.state !== "attack" || x.age > x.prep + 0.09) {
+    const angle = Math.atan2(y.y - x.y, y.x - x.x);
+    x.swivel += Math.atan2(
+      Math.sin(angle - x.angle),
+      Math.cos(angle - x.angle),
+    );
+    x.angle = angle;
+  }
 }
 export function separate(a: Boxer, b: Boxer, min = 42) {
   // Resolve penetration along the line of centers. Reassign displacement blocked by ropes.
@@ -30,7 +36,8 @@ export function separate(a: Boxer, b: Boxer, min = 42) {
 }
 export function stride(p: Boxer, mx: number, my: number, dt: number) {
   const speed =
-    (101 + p.stats[1] * 0.24) * (p.state === "guard" ? 0.65 : p.busy ? 0 : 1);
+    (106 + p.stats[1] * 0.24 + (p.style === 0 ? 6 : 0)) *
+    (p.state === "guard" ? 0.65 : p.busy ? 0 : 1);
   const scale = speed / Math.max(1, Math.hypot(mx, my));
   const dx = Math.cos(p.angle),
     dy = Math.sin(p.angle);
@@ -44,5 +51,6 @@ export function stride(p: Boxer, mx: number, my: number, dt: number) {
     : 0;
   p.x += (p.vx - dy * slip) * dt;
   p.y += (p.vy + dx * slip) * dt;
+  p.swivel *= Math.exp(-dt * 14);
   p.gait += dt * Math.hypot(p.vx, p.vy) * 0.15;
 }

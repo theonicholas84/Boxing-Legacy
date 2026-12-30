@@ -1,5 +1,7 @@
 import { stride, separate, gap } from "./footwork.ts";
-import { rivals, stances } from "./career.ts";
+import { rivals, stances } from "./roster.ts";
+import { adapt } from "./ai.ts";
+import { type Look, look } from "./roster.ts";
 export const moves = ["Jab", "Straight", "Hook", "Uppercut"];
 // prepare, recovery, damage, cost, reach, impact frame
 export const attacks = [
@@ -16,6 +18,15 @@ export class Boxer {
   angle = 0;
   gait = 0;
   lead = -1;
+  look: Look = look(0, 0);
+  style = 3;
+  swivel = 0;
+  get tech() {
+    return this.stats[4] ?? 45;
+  }
+  get recovery() {
+    return this.stats[5] ?? 45;
+  }
   uses = 0;
   clinches = 0;
   dodgeLock = 0;
@@ -23,7 +34,11 @@ export class Boxer {
     return this.move % 2 === 0 ? this.lead : -this.lead;
   }
   get reach() {
-    return attacks[this.move][4] * 62 + (this.counter ? 4 : 0);
+    return (
+      attacks[this.move][4] * 62 +
+      (this.look.span - 166) * 0.16 +
+      (this.counter ? 4 : 0)
+    );
   }
   stats: number[];
   hp = 100;
@@ -31,7 +46,7 @@ export class Boxer {
   staminaDelay = 0;
   dodgeRefund = false;
   get breathRate() {
-    return 21 + this.stats[2] * 0.2;
+    return 21 + this.stats[2] * 0.2 + (this.recovery - 45) * 0.09;
   }
   state = "idle";
   age = 0;
@@ -160,11 +175,18 @@ export class Boxer {
     this.thrown++;
     this.power =
       dmg *
+      (this.style === 1 && i >= 2
+        ? 1.065
+        : this.style === 2 && this.counter
+          ? 1.065
+          : this.style === 3 && follow
+            ? 1.045
+            : 1) *
       (0.74 + this.stats[0] * 0.006) *
       (0.65 + 0.35 * Math.min(1, this.sp / 40)) *
       (this.counter ? (this.perfect > 0 ? 1.75 : 1.45) : 1) *
       (body ? 0.79 : 1) *
-      (follow ? 1 + this.combo * 0.07 : 1);
+      (follow ? 1 + this.combo * (0.05 + this.tech * 0.00045) : 1);
     this.perfect = 0;
     this.sp -= cost;
     this.staminaDelay = 0.26;
@@ -173,7 +195,12 @@ export class Boxer {
       (ai ? delay : 0) +
       (body ? 0.022 : 0);
     if (follow && !ai) this.prep *= 0.87;
-    this.set("attack", this.prep + 0.09 + rec * (1.2 - this.stats[1] * 0.004));
+    this.set(
+      "attack",
+      this.prep +
+        0.09 +
+        rec * (1.2 - this.stats[1] * 0.004 - (this.tech - 45) * 0.001),
+    );
     return true;
   }
   tick(dt: number) {
@@ -216,6 +243,17 @@ export class Bout {
   b: Boxer;
   index: number;
   phase = "intro";
+  arena = 0;
+  rounds = 3;
+  style: string;
+  pressure = 0.5;
+  title = "";
+  damageScale = 1;
+  readBody = 0;
+  seen = 0;
+  last = -1;
+  repeat = 0;
+
   round = 1;
   time = 60;
   clock = 0;
@@ -238,6 +276,17 @@ export class Bout {
     a.vx = a.vy = b.vx = b.vy = 0;
     separate(a, b);
   }
+  get clearance() {
+    const d = gap(this.a, this.b);
+    return (
+      53 +
+      (6 * Math.abs(this.a.y - this.b.y)) / Math.max(d, 0.01) +
+      (this.a.look.build + this.b.look.build) * 0.5
+    );
+  }
+  get inPocket() {
+    return gap(this.a, this.b) <= Math.max(57, this.clearance + 3);
+  }
   clinch(x = this.a) {
     if (
       this.phase !== "fight" ||
@@ -245,7 +294,7 @@ export class Bout {
       this.cooldown > 0 ||
       x.uses >= 2 ||
       x.busy ||
-      gap(this.a, this.b) > 57
+      !this.inPocket
     )
       return false;
     this.phase = "clinch";
@@ -280,7 +329,8 @@ export class Bout {
         Math.max(
           2.2,
           5 +
-            x.stats[2] * 0.038 +
+            x.stats[2] * 0.028 +
+            x.recovery * 0.01 +
             x.sp * 0.018 +
             this.vigor * 0.04 -
             1.25 * (x.downs - 1) -
@@ -293,23 +343,26 @@ export class Bout {
   walk(dt: number) {
     const { a, b } = this,
       d = gap(a, b);
-    const style = rivals[this.index][1];
+    const style = this.style;
     const retreat = this.plan === "out" || b.sp < 16;
     const preferred = retreat
       ? 96
-      : style === "Defensive"
-        ? 61
+      : style === "Out-boxer"
+        ? 65
         : style === "Brawler"
           ? 46
-          : 53;
+          : style === "Counterpuncher"
+            ? 60
+            : 55;
     const forward = Math.max(-0.74, Math.min(1, (d - preferred) / 15));
     const side =
-      Math.sin(this.clock * 1.65 + this.index) * (retreat ? 0.56 : 0.34);
+      Math.sin(this.clock * 1.65 + this.index) *
+      (retreat ? 0.56 : style === "Out-boxer" ? 0.49 : 0.29);
     const dx = Math.cos(b.angle),
       dy = Math.sin(b.angle);
     stride(a, this.mx, this.my, dt);
     stride(b, dx * forward - dy * side, dy * forward + dx * side, dt);
-    separate(a, b, 49 + Math.abs(Math.sin(a.angle)) * 5);
+    separate(a, b, this.clearance);
   }
   think = 0.6;
   plan = "press";
@@ -340,8 +393,16 @@ export class Bout {
   constructor(stats: number[], i: number, difficulty = 1, stance = "Orthodox") {
     this.difficulty = difficulty;
     this.index = i;
+    this.style = rivals[i][1];
     this.a = new Boxer(stats);
     this.b = new Boxer(rivals[i].slice(2) as number[]);
+    this.b.style = [
+      "Out-boxer",
+      "Brawler",
+      "Counterpuncher",
+      "Boxer-puncher",
+    ].indexOf(this.style);
+    this.b.look = look(0, i + 1);
     this.a.lead = stance === "Southpaw" ? 1 : -1;
     this.b.lead = stances[i] === "Southpaw" ? 1 : -1;
     this.position();
@@ -363,7 +424,7 @@ export class Bout {
     if (
       gap(x, y) > x.reach ||
       forward < 0 ||
-      Math.abs(across - x.hand * 2) > [17, 17, 26, 20][x.move]
+      Math.abs(across - x.hand * 2) > [16, 16, 25, 19][x.move] + y.look.build
     ) {
       x.clearChain();
       this.event("Miss", x);
@@ -387,7 +448,11 @@ export class Bout {
       return;
     }
     const guard = y.frame === 10;
-    let dmg = x.power * (1.19 - y.stats[3] * 0.004) * (guard ? 0.16 : 1);
+    let dmg =
+      this.damageScale *
+      x.power *
+      (1.19 - y.stats[3] * 0.004) *
+      (guard ? 0.16 : 1);
     y.lowHit = x.body;
     y.direction = -x.hand;
     y.recoil = 0.175;
@@ -428,7 +493,7 @@ export class Bout {
       )
         y.set("hit", x.body ? 0.19 : 0.155);
     }
-    this.freeze = guard ? 0.015 : x.move >= 2 || x.counter ? 0.045 : 0.025;
+    this.freeze = guard ? 0.018 : x.move >= 2 || x.counter ? 0.053 : 0.028;
     x.points += dmg + (guard ? 0 : 2);
     x.damage += Math.min(y.hp, dmg);
     this.vigor = y.hp;
@@ -457,96 +522,7 @@ export class Bout {
     }
   }
   ai(dt: number) {
-    let { a, b, index: i } = this;
-    this.think -= dt;
-    // React only to visible wind-up. Never inspect the input buffer.
-    if (b.busy) return;
-    const threat =
-      a.state === "attack" &&
-      a.age < a.prep &&
-      a.age >= [0.19, 0.145, 0.105][this.difficulty];
-    if (
-      this.think > 0 &&
-      (!threat || b.state === "guard" || this.difficulty === 0 || i < 2)
-    )
-      return;
-    if (threat && this.readAttack === a.thrown && this.think > 0) return;
-    if (threat) this.readAttack = a.thrown;
-    if ((b.sp < 20 || b.hp < 22) && Math.random() < 0.65 && this.clinch(b))
-      return;
-    if (this.distance > 1.17) {
-      if (b.state === "guard") b.set("idle");
-      this.think = 0.08;
-      this.plan = b.sp < 24 ? "out" : "press";
-      return;
-    }
-    let style = rivals[i][1],
-      r = Math.random(),
-      error = Math.random() < 0.39 - i * 0.04 + (1 - this.difficulty) * 0.13;
-    let exposed = a.state === "attack" && a.age > a.prep;
-    this.think = 0.3 + (1 - this.difficulty) * 0.075 - 0.019 * i + r * 0.14;
-    if (b.state === "guard") b.set("idle");
-    if (b.sp < 15 || (b.sp < 28 && style === "Defensive")) {
-      this.plan = "out";
-      return;
-    }
-    if (
-      !error &&
-      a.state === "attack" &&
-      threat &&
-      r <
-        (style === "Defensive"
-          ? 0.96
-          : style === "Counterpuncher"
-            ? 0.84
-            : 0.42)
-    ) {
-      this.plan = "cover";
-      b.act(
-        r < (this.difficulty === 2 ? 0.44 : 0.24) ? 4 + (this.step % 2) : 6,
-      );
-      this.think = 0.42;
-      return;
-    }
-    if (
-      (style === "Counterpuncher" && !exposed && r < 0.46) ||
-      (style === "Defensive" && !exposed && r < 0.58)
-    ) {
-      this.plan = "out";
-      if (r > 0.18) b.act(6);
-      return;
-    }
-    this.plan = "press";
-    let pattern =
-      style === "Aggressive"
-        ? [0, 0, 1, 2]
-        : style === "Brawler"
-          ? [2, 1, 3, 2]
-          : style === "Defensive"
-            ? [0, 1, 0, 2]
-            : [1, 2, 0, 3];
-    let move = pattern[this.step % 4];
-    if (this.distance > 1 && move >= 2) move = 1;
-    if (b.window > 0) move = 1;
-    else if (this.difficulty === 2 && i >= 2 && exposed && !error) move = 1;
-    if (!b.window && error && r < 0.5) return;
-    if (a.sp < 15 && this.distance < 1) move = 2;
-    if (
-      b.act(
-        move,
-        true,
-        this.step % 4 === 2 || a.state === "guard",
-        [0.34, 0.25, 0.165][this.difficulty] - (b.window > 0 ? 0.07 : 0),
-      )
-    ) {
-      this.step++;
-      this.think =
-        b.end +
-        (style === "Aggressive" ? 0.07 : 0.19) +
-        r * 0.27 -
-        i * 0.036 +
-        (1 - this.difficulty) * 0.22;
-    }
+    adapt.call(this, dt);
   }
   finish(method: string, result: number) {
     this.method = method;
@@ -586,8 +562,8 @@ export class Bout {
         this.round++;
         this.time = 60;
         for (let x of [a, b]) {
-          x.sp = Math.min(100, x.sp + 38);
-          x.hp = Math.min(100, x.hp + 12);
+          x.sp = Math.min(100, x.sp + 31 + x.recovery * 0.15);
+          x.hp = Math.min(100, x.hp + 8 + x.recovery * 0.09);
           x.rd = 0;
           x.uses = 0;
           this.cooldown = 0;
@@ -620,6 +596,24 @@ export class Bout {
       return;
     }
     if (this.phase === "down") {
+      // Clear space for the count while the downed boxer stays on the canvas.
+      if (this.clock < 0.85) {
+        const upright = this.fallen === a ? b : a;
+        const target = upright.x < this.fallen.x ? -103 : 103;
+        upright.x += Math.max(
+          -130 * dt,
+          Math.min(130 * dt, target - upright.x),
+        );
+        upright.y += Math.max(
+          -82 * dt,
+          Math.min(82 * dt, (upright.y < this.fallen.y ? -65 : 65) - upright.y),
+        );
+        upright.angle = Math.atan2(
+          this.fallen.y - upright.y,
+          this.fallen.x - upright.x,
+        );
+        upright.gait += dt * 9;
+      }
       const x = this.fallen,
         win = x === a ? -1 : 1;
       if (x.rd >= 3) {
@@ -647,7 +641,7 @@ export class Bout {
         [b, a],
       ])
         x.score += Math.max(6, 10 - Number(x.points < y.points) - x.rd);
-      if (this.round === 3)
+      if (this.round === this.rounds)
         this.finish("Decision", Math.sign(a.score - b.score));
       else {
         this.phase = "break";

@@ -1,6 +1,7 @@
+import { load } from "../src/storage.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fresh, load, stances } from "../src/career.ts";
+import { fresh, stances } from "../src/career.ts";
 import { Bout } from "../src/engine.ts";
 import { gap, separate, boundX, boundY } from "../src/footwork.ts";
 function fight(i = 0, stance = "Orthodox") {
@@ -64,10 +65,12 @@ test("orthodox / southpaw mirror lead and rear without changing stats", () => {
   }
   let legacy = fresh("Raka");
   delete legacy.stance;
-  assert.deepEqual(
-    load({ getItem: () => JSON.stringify(legacy) }),
-    fresh("Raka"),
-  );
+  legacy.version = 1;
+  legacy.level = 0;
+  legacy.stats.length = 4;
+  const updated = load({ getItem: () => JSON.stringify(legacy) });
+  assert.equal(updated.stance, "Orthodox");
+  assert.equal(updated.name, "Raka");
 });
 test("clinch only in pocket; arrests punches, restores both, separates, counts and limits", () => {
   const m = fight();

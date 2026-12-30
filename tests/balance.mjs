@@ -1,5 +1,7 @@
-import { Bout } from "../src/engine.ts";
-import { fresh } from "../src/career.ts";
+import { makeBout } from "../src/match.ts";
+import { npc } from "../src/roster.ts";
+import assert from "node:assert/strict";
+
 let seed = 35791;
 Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (let d = 0; d < 3; d++) {
@@ -9,7 +11,15 @@ for (let d = 0; d < 3; d++) {
       landed = 0,
       elapsed = 0;
     for (let j = 0; j < 12; j++) {
-      let b = new Bout(fresh().stats, i, d),
+      let b = makeBout({
+          left: { ...npc(0, 9), style: 3, stats: [45, 45, 45, 45, 45, 45] },
+          right: npc(0, i),
+          rounds: 3,
+          arena: 1,
+          fatigue: 0,
+          difficulty: d,
+          title: "",
+        }),
         next = 0;
       for (let frame = 0; frame < 36000 && b.phase !== "end"; frame++) {
         if (frame >= next && b.phase === "fight") {
@@ -32,6 +42,7 @@ for (let d = 0; d < 3; d++) {
         b.advance(1 / 120);
         elapsed++;
       }
+      assert.equal(b.phase, "end");
       if (b.result === 1) wins++;
       landed += b.b.landed;
     }

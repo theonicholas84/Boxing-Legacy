@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Bout } from "../src/engine.ts";
-import { fresh, train, award, rest, load } from "../src/career.ts";
+import { fresh, train, advance } from "../src/career.ts";
+import { load } from "../src/storage.ts";
 function sim(i = 0) {
   const b = new Bout(fresh().stats, i);
   b.reset();
@@ -97,18 +98,15 @@ test("each opponent attacks with finite stamina", () => {
     assert.ok(b.b.sp >= 0 && b.b.sp <= 100);
   }
 });
-test("career save, fatigue, cap, championship", () => {
+test("career save, fatigue, cap", () => {
   let c = fresh("Theo");
-  for (let i = 0; i < 4; i++) assert.ok(train(c, i));
+  for (let i = 0; i < 5; i++) assert.ok(train(c, i));
   assert.ok(!train(c, 0));
   for (let i = 0; i < 50; i++) {
-    rest(c);
+    advance(c, 2);
     train(c, 0);
   }
   assert.equal(c.stats[0], 95);
-  for (let i = 0; i < 6; i++) award(c, i, 1, "TKO");
-  assert.equal(c.level, 6);
-  assert.equal(c.ko, 6);
   assert.deepEqual(load({ getItem: () => JSON.stringify(c) }), c);
 });
 test("instant dodge, edge of safe window and perfect slow motion", () => {
