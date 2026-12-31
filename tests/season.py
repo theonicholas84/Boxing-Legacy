@@ -36,7 +36,7 @@ with sync_playwright() as p:
   t.reload();hit('gym')
  start(0);hit('tab2');shot('eligible');hit('license');shot('license');hit('lic1');shot('debut')
  assert state()['coach']==1 and state()['pro'] and state()['w']==0 and state()['am']['w']==2
- start(1);shot('unified');hit('tab3');shot('rank2');hit('newer');hit('older');hit('tab4');shot('ledger');hit('tab5');shot('log');hit('collection');shot('trophies');hit('tab2');hit('opnext');shot('unify');hit('sign')
+ start(1);shot('unified');hit('tab3');shot('rank2');hit('newer');hit('older');hit('tab4');shot('ledger');hit('tab5');shot('log');hit('collection');shot('trophies');hit('tab2');hit('opnext');shot('unify');hit('sign');hit('signConfirm')
  assert len(state()['contract']['belts'])==4
  hit('skip');t.reload();hit('gym');hit('bout');hit('weighpass');hit('fast')
  t.evaluate("""window.auto=setInterval(()=>{let k=document.querySelector('.rise:not([hidden])')?'Enter':document.querySelector('.signal')?.textContent.includes('! ')?'q':'k';window.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:k==='Enter'?'Enter':''}))},140)""")

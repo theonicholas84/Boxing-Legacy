@@ -1,3 +1,28 @@
+# BOXING LEGACY V0.7 — THE SWEET SCIENCE
+
+Playtest build yang dikembangkan langsung dari V0.6. Phaser, TypeScript, Vite, PWA, save lokal, Quick Fight dan Career tetap dipertahankan.
+
+## Cara main
+- Windows: ekstrak ZIP dan jalankan MAIN-WINDOWS.cmd (Node.js 24).
+- Vercel: unggah isi ZIP ke root repo GitHub, preset Vite, build `npm run build`, output `dist`. Simpan domain lama jika ingin melanjutkan save lama.
+- Build ulang: `npm ci`, `npm run build`, `npm test`.
+
+## Pembaruan V0.7
+- Pose animasi tersusun per pukulan, timing kontak sesuai engine, weight transfer, kontur lengan menyatu, guard dan pijakan disesuaikan. Referensi visual Gemini dipelajari; renderer menggunakan hybrid pose procedural, bukan sprite sheet Gemini penuh.
+- Damage kepala/badan, pemeriksaan dokter dan Doctor TKO berdasarkan akumulasi kondisi, bukan acak.
+- Career tidak mengikuti difficulty Quick Fight. Timing serangan, damage, biaya stamina setara pada atribut/kondisi setara. AI memperkirakan situasi dari statistik laga yang terlihat.
+- Weekly Plan: tujuh slot harian, intensitas, Auto Plan, spesialisasi dan pencapaian bertahap; sesi berhenti di hari laga / keputusan mendesak.
+- Review & sign kontrak laga, negosiasi purse berbasis reputasi dan skill, arsip, stamp konfirmasi. Event card dan pertandingan NPC simulasi melalui kalender.
+- Team: coach V6 dipertahankan, tambah cutman dan manager dengan biaya / masa kontrak, delegasi auto plan dan rekomendasi laga.
+- Lifestyle, merchandise, biaya perawatan, nickname dan sentimen fans. Personality NPC dan cerita kontekstual berdasarkan hasil laga, wawancara serta status tim.
+- Career desk lebih gelap dan ringkas dengan kalender latihan dan navigasi Management.
+
+## Status pengujian dan batasan
+- 69 tes Node lulus, production build berhasil, simulasi karier 20 tahun (87 laga pro sintetis; 18 save/load), emulasi Chromium 844×390 (jadwal, kontrak, tim/lifestyle/nickname, reload, Quick Fight), multi-touch 740×360 dan PWA offline lulus.
+- Pengujian HP fisik, deployment Vercel, dan penilaian keluwesan animasi seluruh aksi melalui playtest panjang belum dilakukan. Tidak ada klaim 60 FPS pada HP.
+- Ini implementasi inti V7 yang playable, dengan visual hybrid dan sistem karier sederhana. Aset frame-by-frame penuh untuk seluruh sudut/aksi, arsip kontrak tunggal semua jenis, dan skenario sosial jangka panjang yang lebih beragam masih dapat diperdalam.
+- Dokumentasi berikut merangkum fitur versi sebelumnya; perbedaan V7 di bagian atas diutamakan.
+
 # BOXING LEGACY V0.6 — BEYOND THE RING
 
 Game tinju arcade pixel art 2D berbahasa Indonesia, dikembangkan dari source **V0.5 Living Boxing World**. Phaser 3, TypeScript, Vite, Canvas 2D dan PWA tetap digunakan. **Quick Fight** langsung membuka pertandingan tanpa mengubah karier. **Career Mode** membawa petinju pemula dari Piala Kota ke empat sabuk dunia.

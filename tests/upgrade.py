@@ -18,7 +18,7 @@ with sync_playwright() as p:
  assert a['version']==4 and a['stance']=='Orthodox' and a['pro']
  for k in ['w','l','d','xp','ko','day','energy','cash','name','shorts','glove']:assert a[k]==save[k],k
  assert a['stats']==save['stats']+[45,45]
- click('sign');click('skip');click('bout');click('weighpass');click('fast');t.wait_for_timeout(500)
+ click('sign');click('signConfirm');click('skip');click('bout');click('weighpass');click('fast');t.wait_for_timeout(500)
  t.keyboard.press('Space')
  assert 'BADAN' in t.locator('.target').inner_text().upper()
  t.locator('.target').tap()

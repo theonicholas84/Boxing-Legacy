@@ -166,6 +166,11 @@ export function talk(c: Career, t: Interaction, choice: number) {
     "Media • " + t.kind,
   );
   c.loyalty = limit(c.loyalty + (calm ? 3 : bold ? -2 : 1));
+  if(c.plus){
+    c.plus.sentiment=limit(c.plus.sentiment+(calm?3:bold?(pass?-1:-4):1));
+    c.plus.social.unshift("H"+c.day+" · Fans bereaksi pada wawancara "+t.kind+": "+(calm?"Apresiasi sikap sportif.":bold?"Reaksi beragam atas pernyataan berani.":"Menunggu aksi berikutnya."));
+    c.plus.social=c.plus.social.slice(0,30);
+  }
   c.rep = limit(c.rep + (pass ? Number(!bold) : bold ? -2 : -1));
   learn(c.skills, business ? 12 : 10, 2);
   learn(c.skills, calm ? 13 : 11, 1);

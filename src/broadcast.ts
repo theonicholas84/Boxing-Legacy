@@ -19,7 +19,7 @@ export function bill(c: Career, card: Card) {
     portrait(left ? "red" : "blue") +
     "<h3>" +
     flag(p.nation!) +
-    p.name +
+    p.name + (left && c.plus?.nickname ? " · "+c.plus.nickname:"") +
     "</h3><span>" +
     country(p.nation!) +
     " • " +
@@ -71,7 +71,7 @@ export function bill(c: Career, card: Card) {
 }
 export function announce(c: Card) {
   const desc = (p: Entrant) =>
-    flag(p.nation ?? "ID") + " " + p.name + " " + format(p);
+    flag(p.nation ?? "ID") + " " + p.name + (p.nickname?" · "+p.nickname:"") + " " + format(p);
   return (
     '<div class="billing">' +
     desc(c.left) +

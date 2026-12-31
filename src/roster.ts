@@ -48,6 +48,13 @@ const nations =
     " ",
   );
 export const titles = ["WBA", "WBC", "IBF", "WBO"];
+export const personalities=["Ambisius","Loyal","Profesional","Percaya diri","Temperamental","Pragmatis"] as const;
+export const personality=(p:{id:number;trait?:number})=>personalities[p.trait??Math.abs(p.id*17)%personalities.length];
+export function npcNickname(f:{name:string;ko:number;w:number;style:number;stats:number[];rep:number}) {
+  if(f.w<4&&f.rep<65)return "";
+  const surname=f.name.split(" ").at(-1)??f.name;
+  return f.ko>=4&&f.ko>=f.w*.65?surname+" the Hammer":f.style===0?surname+" the Ghost":f.stats[4]>=80?surname+" the Technician":f.rep>=75?surname+" the Ace":"";
+}
 export const names = [
   "Strength",
   "Speed",
@@ -119,6 +126,7 @@ export function npc(div: number, slot: number, generation = 0) {
     experience: 0,
     careerStatus: "Pro",
     id,
+    trait: (seed*17)%personalities.length,
     name,
     stats,
     style,

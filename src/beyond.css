@@ -248,3 +248,52 @@ section > button[data-action="scoreback"] {
 .panel:has([data-opt="duration"]) select {
   padding: 7px 12px 3px;
 }
+
+/* The weekly calendar is intentionally compact for landscape touch screens. */
+.week-planner {display:flex; flex-direction:column; gap:.28em; min-width:0; overflow:auto}
+.week-planner label {display:flex; align-items:center; justify-content:space-between; gap:.35em; font-size:.88em}
+.week-planner select {max-width:74%; min-width:0; padding:.15em .26em}
+.week-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.22em}
+.week-grid label {background:#151928; border:1px solid #53526a; padding:.12em .26em; border-radius:3px}
+.week-grid .today {border-color:#e0b44f; color:#f0cf80}
+.plan-tools {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.3em}
+/* Career is a management desk, not an overlay on the ring. */
+.hub {background:#111421}
+.hub .panes article {background:#1b2030;box-shadow:none;border-color:#3a4358}
+.hub .panes article:first-child {border-top-color:#d8ad55}
+.hub .ribbon {background:#111421;border-bottom:1px solid #363e52}
+.hub .tabs {background:#10131e}
+.hub .toast {color:#bfc6d5; white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hub .drills5 {grid-template-columns:0.8fr 1.2fr}
+.hub .drills5 article {padding:12px 14px;min-height:0;height:100%;overflow:auto}
+.hub .week-planner {gap:6px}
+.hub .week-planner label {font-size:19px;line-height:1;white-space:nowrap;min-width:0}
+.hub .week-planner select {width:auto;height:32px;font-size:19px;max-width:75%;padding:3px 4px 0;overflow:hidden}
+.hub .week-grid {gap:5px}
+.hub .week-grid label {padding:3px 6px;min-width:0}
+.hub .week-planner .mini {font-size:16px;margin:0}
+.hub .week-planner button {min-height:40px;padding:5px 7px 2px;font-size:24px}
+.hub .drills5 article:first-child .duo button {font-size:18px;padding:4px 6px;min-height:36px}
+.hub .drills5 article:first-child h3 {font-size:31px;margin:6px 0 3px}
+.hub .drills5 article:first-child .stat {height:26px;font-size:21px}
+.hub .drills5 article:first-child .condition {margin-top:11px;font-size:18px}
+.hub .drills5 article:first-child .mini {font-size:17px;margin:6px 0}
+.hub .deal-doc article {height:100%;min-height:0;overflow:auto}
+.hub .deal-doc article button {display:block;width:100%;margin:8px 0;font-size:24px}
+.hub .deal-doc article h3 {font-size:33px}
+.hub .deal-doc article p {font-size:23px;margin:8px 0}
+.hub .toast {pointer-events:none}
+.hub .fightgrid > article {height:100%;min-height:0;overflow:auto;padding:12px 16px}
+.hub .fightgrid .deal h3 {font-size:31px;margin:8px 0 3px}
+.hub .fightgrid .deal > p {font-size:22px;margin:7px 0}
+.hub .fightgrid .deal > button {margin-top:6px;padding:5px 8px 2px;font-size:23px}
+.hub .fightgrid .deal .mini {font-size:16px;margin-top:5px}
+.hub .careerlog article {height:100%;min-height:0;overflow:auto}
+.hub .careerlog .awards {margin:10px 0}
+.hub .careerlog article > button {font-size:20px;padding:3px 6px 1px;margin:3px 0}
+.maker .formgrid {overflow:auto;align-content:start;grid-auto-rows:minmax(40px,auto);gap:7px 12px}
+.maker .formgrid label small {font-size:10px}
+.maker .formgrid select,.maker .formgrid input {height:39px;font-size:23px}
+.staff-portrait{width:64px;height:64px;float:right;margin:4px 0 4px 10px;border:1px solid #626e85;image-rendering:pixelated}
+.signature-stamp{font-size:17px;color:#67dbc1;letter-spacing:2px;animation:signed-stamp .4s ease-out;transform-origin:center}
+@keyframes signed-stamp{from{transform:scale(1.12);opacity:0}to{transform:scale(1);opacity:1}}

@@ -1,3 +1,15 @@
+# V0.7 playtest
+
+Verified on the cloud computer:
+- `npm test`: 69 passed, 0 failures.
+- `npm run build`: success. Vite warns of bundle size >500 kB; runtime package remains small, performance on physical device is unmeasured.
+- `node tools/verify-sweet-science.mjs`: day 7281, pro W-L-D 74-8-5, 18 save/reload checks, financial ledger reconciles, with weekly training, team and brand enabled.
+- `node tools/verify-world.mjs`: world simulation completed.
+- `tests/sweet-science-ui.py`: Chromium landscape 844×390, weekly plan, contract review/reject/sign, fight card, team, lifestyle, nickname, Quick Fight, multitouch 740×360 and offline reload passed; no JS page errors.
+- Adapted V6 `tests/beyond.py`: sponsor, promoter, dialogue, weigh-in outcomes and V0.5 migration passed.
+- Screenshots in docs/.
+- Not tested on a physical phone or deployed to Vercel. Visual reference inspected, not converted to complete multi-direction sprite atlas. A full animated fight playtest across every stance/body/weight/attack is still unverified.
+
 # Hasil uji BOXING LEGACY V0.6 — Beyond the Ring
 
 Pengujian 31 Desember 2026 menggunakan Node.js 24.24.0, TypeScript 5.8.3, Phaser 3.90.0, Vite 6.4.6 serta Playwright dengan Chromium headless di Linux. Browser mengikuti alur game dan mengirim input keyboard atau sentuh. Pengujian perangkat kecil menggunakan emulasi viewport dan multi-touch. Belum ada pengukuran di HP fisik, iOS Safari atau deployment produksi Vercel.

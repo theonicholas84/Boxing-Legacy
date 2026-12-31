@@ -1,4 +1,4 @@
-const name='legacy-1798711035127'
-self.addEventListener('install',e=>e.waitUntil(caches.open(name).then(c=>c.addAll(["/","/crowd.wav","/env.png","/icon.png","/index.html","/manifest.webmanifest","/people.png","/small.png","/assets/index-BgJA5cwX.js","/assets/index-D80Pan1N.css","/assets/press-start-2p-latin-400-normal-Bysbw2JZ.woff2","/assets/teko-latin-700-normal-pzDWdFDO.woff2"])).then(()=>self.skipWaiting())))
+const name='legacy-1798742668745'
+self.addEventListener('install',e=>e.waitUntil(caches.open(name).then(c=>c.addAll(["/","/crowd.wav","/env.png","/icon.png","/index.html","/manifest.webmanifest","/people.png","/small.png","/assets/index-D4QcT6PP.css","/assets/index-xCJpMeSP.js","/assets/press-start-2p-latin-400-normal-Bysbw2JZ.woff2","/assets/teko-latin-700-normal-pzDWdFDO.woff2"])).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('legacy-')&&k!==name).map(k=>caches.delete(k)))).then(()=>clients.claim())))
-self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})
+self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===self.location.origin)e.respondWith(caches.open(name).then(c=>c.match(e.request,{ignoreVary:true})).then(r=>r||fetch(e.request)))})

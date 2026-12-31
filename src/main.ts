@@ -1,3 +1,5 @@
+import { chooseNickname } from "./careerplus";
+import { weekly, autoPlan, changeSession } from "./weekly";
 import { Tape } from "./tape.ts";
 import { accuracy, bill, scorePanel, announce } from "./broadcast.ts";
 import { weigh } from "./camp.ts";
@@ -83,7 +85,7 @@ function home() {
   paused = false;
   page(
     "home",
-    `<div class="home"><i>★ &nbsp; RINGSIDE ARCADE &nbsp; ★</i><h1>BOXING<br><b>LEGACY</b></h1><nav>${c ? btn("gym", "Continue Career", true) : ""}${btn("new", "Career Mode", !c)}${btn("quick", "Quick Fight")}${btn("settings", "Settings")}</nav><footer><small>V0.6 • Beyond the Ring</small></footer></div>`,
+    `<div class="home"><i>★ &nbsp; RINGSIDE ARCADE &nbsp; ★</i><h1>BOXING<br><b>LEGACY</b></h1><nav>${c ? btn("gym", "Continue Career", true) : ""}${btn("new", "Career Mode", !c)}${btn("quick", "Quick Fight")}${btn("settings", "Settings")}</nav><footer><small>V0.7 • The Sweet Science</small></footer></div>`,
   );
 }
 function paint(
@@ -164,6 +166,14 @@ ui.onchange = (e) => {
   }
   if (mode === "new") refreshDraft();
   if (mode === "gym") {
+    if(c && (k.startsWith("weekSlot") || ["weeklyPreset","weeklyIntensity","weeklyFocus"].includes(k))){
+      if(k.startsWith("weekSlot")) changeSession(c,+k.slice(8),v);
+      if(k==="weeklyPreset") autoPlan(c,v);
+      if(k==="weeklyIntensity") weekly(c).intensity=v;
+      if(k==="weeklyFocus") weekly(c).focus=v;
+      persist(localStorage,c);
+      gym(); return;
+    }
     if (hub.desk.switchField(k, v)) {
       gym();
       return;
@@ -198,7 +208,7 @@ function options() {
           )
           .join("") +
         row(
-          "Kesulitan AI",
+          "Kesulitan AI (Quick Fight)",
           '<select data-opt="difficulty">' +
             ["Santai", "Normal", "Pro"]
               .map(
@@ -305,6 +315,7 @@ ui.onclick = (e) => {
         p,
       );
       c.gym = field("gym");
+      chooseNickname(c,field("nickname"));
       post(c, "Pendaftaran gym", -fees[c.gym]);
       hub.reset(c);
       save();
@@ -588,7 +599,9 @@ function updateHUD() {
       a.uses < 2,
   );
   let status =
-    phase === "clinch"
+    phase === "doctor"
+      ? "Doctor • Pemeriksaan"
+      : phase === "clinch"
       ? clock < 1
         ? "Clinch"
         : "Break!"

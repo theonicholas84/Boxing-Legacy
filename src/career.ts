@@ -1,3 +1,4 @@
+import { tickPlus, recordSigning, finishStory, type CareerPlus, staffQuality, negotiatedPurse } from "./careerplus.ts";
 import { beyond } from "./accounts.ts";
 import { sponsorDay, npcMonth, endorse, npcEvent, payoff } from "./business.ts";
 import { invite, calendarTalk, audience, fans } from "./social.ts";
@@ -37,7 +38,7 @@ import {
   solicit,
   terms,
 } from "./management.ts";
-import { look, npc, divisions, titles, type Fighter } from "./roster.ts";
+import { look, npc, divisions, titles, personality, npcNickname, type Fighter } from "./roster.ts";
 import { type Card } from "./match.ts";
 import {
   world,
@@ -128,7 +129,7 @@ export function fresh(
   initialize(c);
   return c;
 }
-export type Career = ReturnType<typeof fresh>;
+export type Career = ReturnType<typeof fresh> & {plus?:CareerPlus; weeklyPlan?: {preset?:number; slots:number[]; intensity:number; focus:number; progress:number[]; last:string; lastDay:number}};
 function initialize(c: Career) {
   setTeams(c);
   startBook(c);
@@ -193,6 +194,7 @@ export function advance(c: Career, days: number, rest = true) {
     sponsorDay(c);
     if (month(c.day) > c.lastMonth) npcMonth(c);
     bills(c);
+    tickPlus(c);
     if (c.day % 7 === 0) {
       week(c);
       amWeek(c);
@@ -617,6 +619,7 @@ function book(c: Career, t: Deal) {
   c.plan = 0;
   c.strain = 0;
   const v = rival(c, t.foe);
+  if(c.plus) recordSigning(c,t,v.name);
   if (c.pro)
     invite(
       c,
@@ -625,7 +628,7 @@ function book(c: Career, t: Deal) {
       v.name,
       "Apa yang akan terjadi saat bel berbunyi?",
       v.id,
-      v.style === 1 ? 1 : 0,
+      ["Ambisius","Percaya diri","Temperamental"].includes(personality(v)) ? 1 : personality(v)==="Pragmatis"?-1:0,
       t.date - c.day,
     );
 
@@ -645,11 +648,12 @@ function book(c: Career, t: Deal) {
   advance(c, 1);
   return true;
 }
-export function sign(c: Career, i: number) {
+export function sign(c: Career, i: number, bargain=false) {
   if (c.retired || c.contract) return false;
   if (!c.pro && !tournamentOpen(c) && !enter(c, 0)) return false;
   const t = offers(c)[i];
   if (!t) return false;
+  if(bargain) t.purse=negotiatedPurse(c,t,true);
   return book(c, t);
 }
 export function decline(c: Career) {
@@ -708,12 +712,12 @@ export function acceptMail(c: Career, m: Mail, counter = false) {
   if (ok) m.state = "Diterima";
   return ok;
 }
-export function card(c: Career, difficulty: number): Card {
+export function card(c: Career, _difficulty = 1): Card {
   const t = c.contract!,
     right = rival(c, t.foe);
   return {
-    left: c,
-    right,
+    left: {...c,nickname:c.plus?.nickname},
+    right: {...right,nickname:npcNickname(right)},
     arena:
       t.belts.length || c.fans + right.fans >= 72000
         ? 2
@@ -721,8 +725,11 @@ export function card(c: Career, difficulty: number): Card {
           ? 1
           : 0,
     rounds: t.rounds,
-    difficulty,
+    difficulty: 1,
+    careerRules: true,
+    cutman: staffQuality(c,"cutman"),
     fatigue: fatigue(c),
+    opponentFatigue: 100-right.condition,
     effective: [effective(c, c.div, c.adapt, fatigue(c)), effective(right)],
     amateur: !c.pro,
     title:
@@ -992,6 +999,7 @@ export function settle(
   f.readyDay = c.day + (c.pro ? (ko && r > 0 ? 84 : 49) : 4);
   f.condition = c.pro ? 45 : 85;
   const earned = c.cash - old;
+  if(c.plus) finishStory(c,r,method,f.name,t);
   c.cycle++;
   c.contract = null;
   c.energy = Math.max(

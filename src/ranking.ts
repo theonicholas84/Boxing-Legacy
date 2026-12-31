@@ -1,3 +1,4 @@
+import { cardReserved } from "./careerplus.ts";
 import { npcEvent } from "./business.ts";
 import { audience } from "./social.ts";
 import {
@@ -198,7 +199,7 @@ export function challengePool(c: Career, d: number, org: number) {
   if (list.length > 1 && list[0].name === belt.recent) list.push(list.shift()!);
   return list;
 }
-function proFight(c: Career, a: Fighter, b: Fighter, org = -1) {
+export function proFight(c: Career, a: Fighter, b: Fighter, org = -1) {
   const score = (f: Fighter, v: Fighter) =>
     f.rating * 0.42 +
     effective(f).reduce((s, x) => s + x, 0) * 1.05 +
@@ -267,6 +268,7 @@ function proFight(c: Career, a: Fighter, b: Fighter, org = -1) {
         " mengalahkan " +
         (win > 0 ? b.name : a.name),
     );
+  return {win,ko};
 }
 export function week(c: Career) {
   const locked = c.contract?.foe;
@@ -302,7 +304,7 @@ export function week(c: Career) {
             : "Aktif";
     }
     const free = (p: Fighter) =>
-      p.id !== locked && p.readyDay <= c.day && p.condition >= 65;
+      p.id !== locked && !cardReserved(c,p.id) && p.readyDay <= c.day && p.condition >= 65;
     for (const [i, belt] of g.belts.entries()) {
       if (
         belt.due > c.day ||

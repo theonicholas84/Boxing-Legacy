@@ -14,7 +14,7 @@ with sync_playwright() as p:
  t.goto(URL)
  t.set_default_timeout(10000)
  t.locator('[data-action=new]').wait_for()
- assert 'V0.6' in t.locator('footer').inner_text()
+ assert 'V0.7' in t.locator('footer').inner_text()
  t.evaluate('navigator.serviceWorker.ready.then(()=>true)')
  t.context.set_offline(True); t.reload()
  def hit(k):t.locator('[data-action="'+k+'"]').first.tap()

@@ -59,6 +59,7 @@ export function weigh(c: Career, choice = "pass") {
         c.bracket.medal = "Mundur";
         c.tourney = 0;
       }
+      if(c.plus){const archive=c.plus.contracts.find(x=>x.status==="Aktif");if(archive)archive.status="Dibatalkan";}
       c.contract = null;
       c.rep = limit(c.rep - 5);
       c.readyDay = c.day + 21;

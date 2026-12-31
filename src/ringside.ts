@@ -1,7 +1,9 @@
+import { posePunch } from "./poses";
 import { Boxer, Bout } from "./engine";
 import { clamp, gap } from "./footwork";
 import { arenas } from "./roster";
 type Point = [number, number];
+const tipAngle = (toe:number, s:number, rear:number) => toe - s * rear * 0.11;
 const PI = Math.PI,
   round = Math.round,
   cos = Math.cos,
@@ -263,6 +265,26 @@ export class Ringside {
     this.box(white, x + 3, y - 38, 4, 3);
     this.ctx.restore();
   }
+  doctor(b: Bout) {
+    if (b.phase !== "doctor" || !b.patient) return;
+    const [tx, ty] = screen(b.patient), t=smooth(b.clock/1.0);
+    const x=mix(tx < 240 ? 113 : 367,tx+(tx<240?-27:27),t), y=mix(125,ty-4,t);
+    const stride=sin(b.clock*17)*(1-t)*4;
+    this.oval("#394461",x,y,13,4);
+    for(const side of [-1,1]){
+      const foot=x+side*(6+stride);
+      this.line(ink,[x+side*5,y-22],[foot,y-3],7);
+      this.box("#b7c4d8",foot-4,y-3,9,4);
+      this.line("#d5ecff",[x+side*8,y-34],[x+side*12,y-24-t*8],6);
+      this.oval("#d58d59",x+side*12,y-24-t*8,4,4);
+    }
+    this.box(ink,x-10,y-38,21,22);
+    this.box("#e1e7ee",x-9,y-37,19,20);
+    this.box("#cddbea",x-9,y-27,19,4);
+    this.box("#b92e40",x+2,y-34,6,2);this.box("#b92e40",x+4,y-36,2,6);
+    this.oval(ink,x,y-45,8,9);this.oval("#d58d59",x,y-43,6,6);
+    this.box("#f6e8ce",x-6,y-42,12,3);
+  }
   fighter(b: Bout, p: Boxer, id: number, ceremony = false) {
     const opponent = p === b.a ? b.b : b.a;
     const [X, Y] = ceremony ? (p === b.a ? [184, 219] : [296, 219]) : screen(p),
@@ -291,17 +313,9 @@ export class Ringside {
         ? smooth(b.clock / 0.3) * (1 - smooth((b.clock - 1) / 0.55))
         : 0;
     const strike = live && p.state === "attack";
-    const progress = strike ? p.age / p.prep : 0;
-    const extend = strike
-      ? p.age < p.prep
-        ? smooth(
-            (progress - [0.05, 0.16, 0.26, 0.33][p.move]) /
-              [0.95, 0.84, 0.74, 0.67][p.move],
-          )
-        : 1 -
-          smooth((p.age - p.prep - 0.02) / [0.14, 0.18, 0.235, 0.27][p.move])
-      : 0;
-    const wind = strike ? sin(PI * Math.min(1, progress * 1.55)) : 0;
+    const motion = strike ? posePunch(p.move,p.age,p.prep,p.end) :
+      {extend:0,load:0,turn:0,level:0,transfer:0};
+    const extend=motion.extend, wind=motion.load;
     const guard = live ? p.steps.guard : 0;
     const slip =
       live && (p.state === "left" || p.state === "right")
@@ -316,10 +330,11 @@ export class Ringside {
     const bob =
       sin(this.clock * (p.tired ? 9 : 4.3 + p.style * 0.5) + id) *
         (1 + fatigue * 1.6) +
-      lift * 0.44;
+      lift * 0.32;
     const recoil = live ? sin((PI * p.recoil) / 0.175) : 0;
     const tilt =
-      weight * 2.1 +
+      weight * 1.7 +
+      motion.transfer * p.hand * 1.4 +
       slip * 13 +
       pivot * 5 +
       sin(this.clock * 3 + id) * (p.style === 2 ? 2 : 0.8) +
@@ -331,18 +346,18 @@ export class Ringside {
       fatigue * 4 +
       bob +
       recoil * (p.lowHit ? 9 : -3) +
-      wind * 4 +
+      motion.level * 8 + wind * 2 +
       extend * (p.body ? 6 : 0);
     const lean =
       2 +
       (planted ? rig.sway * 2.4 : 0) +
-      extend * ([7, 11, 7, 6][p.move] + p.momentum * 2) +
+      motion.transfer * ([7, 11, 7, 6][p.move] + p.momentum * 2) +
       clinch * 7 -
       4 * wind -
       recoil * (p.lowHit ? -3 : 6) -
       fall * 14;
     const twist =
-      extend * p.hand * [4, 8, 11, 7][p.move] - wind * p.hand * 4 + pivot * 6;
+      motion.turn * p.hand * [4, 8, 11, 7][p.move] + pivot * 6;
     const pos = (f: number, s: number, z: number): Point => [
       X + dx * f - dy * s,
       Y + (dy * f + dx * s) * 0.6 - z * stature(p),
@@ -355,7 +370,7 @@ export class Ringside {
     const hip = pos(
       extend * 3 - wind * 2,
       weight * 2.5 + tilt * 0.32 + twist * 0.36,
-      45 - sink * 0.6,
+      45 - sink * 0.63,
     );
     const neck = pos(lean, tilt, 72 - sink);
     const head = pos(
@@ -443,10 +458,10 @@ export class Ringside {
         mix(socket[1], knee[1], 0.69),
       ];
       limb(ankle, knee, 8 + size * 0.55);
-      this.oval(dark, ...knee, 5 + size * 0.5, 6);
-      this.oval(skin, knee[0] - 1, knee[1] - 1, 4 + size * 0.5, 4);
+      this.oval(dark, ...knee, 4 + size * 0.5, 5);
+      this.oval(skin, knee[0] - 1, knee[1] - 1, 3 + size * 0.5, 3);
       this.box(light, knee[0] - 3, knee[1] - 3, 4, 2);
-      limb(socket, hem, 14 + size, tr, td);
+      limb(socket, hem, 12 + size, tr, td);
       this.line(
         tl,
         [socket[0] + s * 4, socket[1]],
@@ -460,7 +475,7 @@ export class Ringside {
         8,
       );
       // Heel rolls about the toe during rear-hand torque. Draw a separate sole and tongue.
-      const tip: Point = [foot[0] + cos(toe) * 9, foot[1] + sin(toe) * 4];
+      const tip: Point = [foot[0] + cos(tipAngle(toe, s, rear)) * 7, foot[1] + sin(tipAngle(toe, s, rear)) * 3.4];
       const heel: Point = [ankle[0] - cos(toe) * 2, foot[1] - rear];
       this.line(ink, heel, tip, 10);
       this.line(white, [heel[0], heel[1] + 1], [tip[0], tip[1] + 1], 6);
@@ -492,13 +507,13 @@ export class Ringside {
       const reach = Math.min(p.reach, gap(b.a, b.b)) - 10;
       let forward = mix(
         lean +
-          (lead ? 21 + (p.style === 0 ? 3 : 0) : 14) +
+          (lead ? 22 + (p.style === 0 ? 3 : 0) : 17) +
           guard * 3 -
           load * 5,
         reach,
         punch,
       );
-      let offset = mix(tilt + s * (14 + size - guard * 5), s * 2, punch);
+      let offset = mix(tilt + s * (11 + size - guard * 3), s * 2, punch);
       let height = mix(
         79 +
           (lead ? (p.style === 0 ? -7 : -3) : 2) -
@@ -566,17 +581,24 @@ export class Ringside {
         elbow[0] = mix(elbow[0], X - 4, roll);
         elbow[1] = mix(elbow[1], Y - 10 + s * 6, roll);
       }
-      limb(shoulder, elbow, 12 + size);
-      this.oval(skin, ...shoulder, 7 + size, 7 + size);
-      this.box(light, shoulder[0] - 4, shoulder[1] - 5, 6, 2);
-      limb(elbow, glove, 10 + size * 0.6);
+      // Join the whole arm silhouette first, then model light and shadow inside.
+      // A shared elbow contour removes the visible puppet-like seam.
+      this.line(ink,shoulder,elbow,12+size);
+      this.line(ink,elbow,glove,10+size*.6);
+      this.line(dark,shoulder,elbow,10+size);
+      this.line(dark,elbow,glove,8+size*.6);
+      this.line(skin,[shoulder[0]-1,shoulder[1]-1],[elbow[0]-1,elbow[1]-1],7+size);
+      this.line(skin,[elbow[0]-1,elbow[1]-1],[glove[0]-1,glove[1]-1],6+size*.6);
+      this.oval(dark,...shoulder,5+size,5+size);
+      this.oval(skin,shoulder[0]-1,shoulder[1]-1,4+size,4+size);
+      this.box(light,shoulder[0]-3,shoulder[1]-4,4,2);
       this.line(
         white,
         glove,
         [mix(glove[0], elbow[0], 0.47), mix(glove[1], elbow[1], 0.47)],
         10,
       );
-      this.oval(ink, ...glove, 10, 10);
+      this.oval(ink, ...glove, 9, 9);
       this.line(
         "#667aa1",
         [mix(glove[0], elbow[0], 0.36), mix(glove[1], elbow[1], 0.36)],
@@ -584,8 +606,8 @@ export class Ringside {
         8,
       );
       this.box(shade, elbow[0] - 2, elbow[1] + 2, 5, 2);
-      this.oval(gd, ...glove, 9, 9);
-      this.oval(g, glove[0] - 1, glove[1] - 2, 8, 6);
+      this.oval(gd, ...glove, 8, 8);
+      this.oval(g, glove[0] - 1, glove[1] - 2, 7, 6);
       this.box(gl, glove[0] - 5, glove[1] - 6, 7, 2);
       this.box(white, glove[0] - 5, glove[1] - 5, 3, 1);
       this.oval(gd, glove[0] - dx * 5, glove[1] + 4, 4, 4);
@@ -786,6 +808,7 @@ export class Ringside {
     const order = b.a.y < b.b.y ? [b.a, b.b] : [b.b, b.a];
     for (const p of order) this.fighter(b, p, p === b.a ? 0 : b.index + 1);
     if (b.phase === "clinch") this.referee(b);
+    this.doctor(b);
     if (this.burst > 0) {
       this.burst -= dt;
       for (let i = 0; i < this.sparks.length; i++) {

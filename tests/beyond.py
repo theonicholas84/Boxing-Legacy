@@ -29,7 +29,7 @@ hit('home');hit('quick');snap('quick');hit('fight');snap('intro');hit('fast')
 assert '1:59' in t.locator('.timer').inner_text() or '2:00' in t.locator('.timer').inner_text()
 t.keyboard.press('Escape');hit('home')
 hit('new');hit('start');hit('tab1');hit('desk-skills');hit('dnext');hit('drow6');snap('skills');hit('dfocus')
-assert state()['skills'][6]>0 and state()['day']==4
+assert state()['weeklyPlan']['focus']==6 and state()['day']==1
 hit('tab0');hit('desk-people');snap('fans');hit('tab4');hit('desk-money');snap('money')
 pro="for(let j=0;j<2;j++){sign(c,0);advance(c,80);settle(c,1,'Decision')}license(c,0);c.rep=c.pop=56;advance(c,9);"
 load(data(pro))
@@ -41,7 +41,7 @@ n=next(i for i,x in enumerate(state()['mail']) if x['type']=='Sponsor')
 hit('drow'+str(n));snap('pitch');hit('dyes')
 assert state()['sponsor']
 hit('tab4');hit('desk-brands');snap('endorse');hit('dpromo');assert state()['sponsor']['done']>=1
-hit('tab2');hit('sign');hit('desk-camp');hit('dplan2');snap('camp');assert state()['plan']==2
+hit('tab2');hit('sign');hit('signConfirm');hit('desk-camp');hit('dplan2');snap('camp');assert state()['plan']==2
 load(data(pro+"sign(c,0);advance(c,100);c.scale=66.6"))
 hit('bout');snap('retry');hit('weighretry');hit('fast');t.keyboard.press('Escape');hit('gym');assert state()['checked']
 load(data(pro+"sign(c,0);advance(c,100);c.scale=67.7"))

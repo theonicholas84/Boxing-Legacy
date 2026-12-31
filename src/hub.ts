@@ -1,3 +1,6 @@
+import { extra, negotiatedPurse, nicknames, recommend } from "./careerplus";
+import { sessions, intensities, presets, weekly as schedule, autoPlan, advanceWeek, changeSession } from "./weekly";
+import { disciplines } from "./special";
 import { terms } from "./management.ts";
 import { fatigue } from "./camp";
 import { Desk } from "./desk";
@@ -31,11 +34,12 @@ import {
   styles,
   type Fighter,
   weights,
+  personality, npcNickname,
 } from "./roster.ts";
 import { held, place, ranking, rec } from "./ranking.ts";
 import { rent, nextMonth } from "./economy.ts";
 import { gyms, coaches, fees, wages, post, weekly } from "./economy.ts";
-const tabs = ["Home", "Training", "Fight", "Rankings", "Finance", "Profile"];
+const tabs = ["Home", "Gym", "Fight", "World", "Management", "Profile"];
 const paths = [
   "M1 7L8 1L15 7V15H10V10H6V15H1Z",
   "M0 5H2V3H5V7H11V3H14V5H16V11H14V13H11V9H5V13H2V11H0Z",
@@ -69,7 +73,7 @@ export function creator() {
  <div class="formgrid">${opt("Nama", '<input type="text" maxlength="13" value="Rookie">')}${opt("Divisi", pick("div", divisions, 0))}
  ${opt("Negara", pick("nation", codes.map(country), 0))}${opt("Usia", pick("age", ["18", "19", "20", "21", "22"], 1))}
  ${opt("Tubuh", pick("build", ["Ramping", "Atletis", "Kekar"], 1))}${opt("Stance", pick("stance", ["Orthodox", "Southpaw"], 0))}
- ${opt("Rambut", pick("hair", hair, 0))}${opt("Kulit", pick("skin", skin, 0))}
+ ${opt("Julukan",pick("nickname",nicknames.map(x=>x||"Tanpa julukan"),0))}${opt("Rambut", pick("hair", hair, 0))}${opt("Kulit", pick("skin", skin, 0))}
  ${opt("Sarung", pick("glove", color, 0))}${opt("Celana", pick("shorts", color, 1))}
  ${opt(
    "Gym / minggu",
@@ -131,6 +135,8 @@ function feed(items: string[], empty: string) {
     : "<p>" + empty + "</p>";
 }
 export class Hub {
+  bargain = false;
+  signed = false;
   desk = new Desk();
   tab = 0;
   div = 0;
@@ -143,19 +149,22 @@ export class Hub {
   message = "";
   reset(c: Career, tab = 0) {
     this.desk.reset(c);
+    this.bargain=false;
+    this.signed=false;
     this.tab = tab;
     this.div = this.move = c.div;
     this.choice = this.view = this.page = 0;
     this.detail = -1;
     this.message = "";
   }
-  display(c: Career) {
+  display(c: Career): string {
+    const plus=extra(c);
     const active = c.contract,
       locked = matchDay(c) || c.retired;
     let body = "";
     const own = held(c);
     const pickRank = (n: number) => place(c, n) || "—";
-    const profile = `<div class="bio">${portrait("hero")}<div><i>${stage(c)}</i><h2>${flag(c.nation)}${c.name}</h2><em>${divisions[c.div]}</em><p>Amatir &nbsp; ${rec(c.am)}<br>Pro &nbsp; ${rec(c)} &nbsp; • &nbsp; ${c.ko} KO</p>${btn("stance", c.stance + " ↔", false, locked)}</div></div>`;
+    const profile = `<div class="bio">${portrait("hero")}<div><i>${stage(c)}</i><h2>${flag(c.nation)}${c.name}</h2><em>${plus.nickname ? "“"+plus.nickname+"” · " : ""}${divisions[c.div]}</em><p>Amatir &nbsp; ${rec(c.am)}<br>Pro &nbsp; ${rec(c)} &nbsp; • &nbsp; ${c.ko} KO</p>${btn("stance", c.stance + " ↔", false, locked)}</div></div>`;
     const readiness = 100 - fatigue(c);
     const energy = `<div class="condition"><span>Kesiapan &nbsp; ${readiness}%</span><span>Fatigue &nbsp; ${fatigue(c)}%</span></div><div class="meter"><div style="width:${readiness}%;background:${readiness < 50 ? "#fa654e" : "#5ae8d9"}"></div></div>`;
     if (this.desk.mode) body = this.desk.show(c, this);
@@ -175,23 +184,24 @@ export class Hub {
  <div class="duo">${btn("rest", "Istirahat +1", false, locked)}${btn("skip", active ? "Ke hari laga" : "+7 hari", false, locked)}</div>
  ${btn(locked ? "bout" : "openFight", locked ? "Naik ring »" : active ? "Lihat kontrak »" : "Buka Fight »", true)}</article></div>`;
     } else if (this.tab === 1) {
-      const captions = [
-        "Heavy bag",
-        "Speed bag",
-        "Jump rope",
-        "Sparring",
-        "Mitt drills",
-        "Breathing",
-      ];
-      body = `<div class="panes drills5"><article><i>${gyms[c.gym]} • DASAR › RING</i><h3>${coaches[c.coach]}</h3>${stats(c, effective(c))}${energy}</article>
- <article><i>1 HARI &nbsp; / &nbsp; −18 ENERGI &nbsp; / &nbsp; +6 XP</i>
- <div class="drills">${captions.map((v, i) => btn("t" + i, v + "<small>" + names[i] + "</small>", false, locked || c.injury > c.day || c.energy < 18 || c.stats[i] >= 95)).join("")}</div>
- <div class="duo">${btn("rest", "Pulih +1 hari", true, locked)}${btn("camp", "Gym & Coach")}</div>
- <p>Gear • ${c.gear} sesi · ${c.injury > c.day ? "Cedera s.d. H" + c.injury : "Adaptasi " + c.adapt + " hari"}</p></article></div>`;
+      const plan = schedule(c);
+      body = `<div class="panes drills5"><article><i>${gyms[c.gym]} • WEEKLY PLAN</i><h3>${coaches[c.coach]}</h3>${stats(c, effective(c))}${energy}
+      <p class="mini">${plan.last}</p><div class="duo">${btn("camp","Gym & Coach")}${btn("rest","Pulih +1 hari",false,locked)}</div></article>
+      <article class="week-planner"><div class="plan-tools"><label>Auto Plan ${pick("weeklyPreset",["Custom",...presets],plan.preset??-1,[-1,0,1,2,3,4])}</label><label>Intensitas ${pick("weeklyIntensity",intensities,plan.intensity)}</label></div>
+      <div class="week-grid">${plan.slots.map((v,i)=>`<label class="${(c.day-1)%7===i?"today":""}"><b>${["Sen","Sel","Rab","Kam","Jum","Sab","Min"][i]}</b>${pick("weekSlot"+i,sessions,v)}</label>`).join("")}</div>
+      <label>Spesialisasi ${pick("weeklyFocus",disciplines,plan.focus)}</label>
+      ${btn("advanceWeek","Advance Week »",true,locked)}
+      <p class="mini">Latihan menyesuaikan energi, biaya, cedera, dan tanggal laga.</p></article></div>`;
       if (this.detail === -2)
         body = `<div class="panes">${[gyms, coaches].map((group, j) => `<article class="camp"><i>${j ? "COACH" : "GYM"} / DAFTAR + MINGGUAN</i>${group.map((v, i) => btn((j ? "coach" : "gym") + i, v + " · $" + (j ? wages : fees)[i], (j ? c.coach : c.gym) === i, locked || (!!j && !c.pro))).join("")}<p>${j ? "Mira • Speed, Defense, Technique<br>Damar • Strength, Stamina, Recovery" : "Harbor +1 di bawah 75 • Summit +1<br>Pelatih terbuka setelah lisensi."}</p></article>`).join("")}</div>`;
     } else if (this.tab === 2) {
-      if (this.detail === -3) {
+      if (this.detail === -6 && !c.contract) {
+        const deal=offers(c)[this.choice];
+        if(!deal){this.detail=-1;return this.display(c);}
+        const opponent=rival(c,deal.foe);
+        const bonus=negotiatedPurse(c,deal,this.bargain);
+        body=`<div class="panes deal-doc"><article><i>BOXING LEGACY / OFFICIAL OFFER</i><h3>Fight Agreement</h3><p>${c.name} vs ${opponent.name}<br>H${deal.date} · ${deal.rounds} Ronde · ${deal.kind}</p><em>${deal.belts.map(i=>titles[i]).join(" + ")||divisions[c.div]}</em><div class="entry">Purse: ${dollars(bonus)} · Bonus: ${dollars(deal.bonus)}</div><div class="entry">Komisi promotor ${deal.share??0}%</div><p>Penghasilan dibayarkan setelah laga; kewajiban timbang dan kesiapan tetap berlaku.</p></article><article><i>REVIEW / NEGOTIATE / SIGN</i><h3>${this.bargain?"Penawaran final":"Review kontrak"}</h3><p>${this.bargain?(bonus>deal.purse?"Promotor menerima kenaikan purse.":"Promotor menolak kenaikan; tawaran awal tetap berlaku."):"Kontrak ini belum aktif. Tinjau sebelum tanda tangan."}</p>${btn("negotiateFight","Negosiasi purse",false,this.bargain||!c.pro)}${btn("signConfirm","Accept & Sign »",true)}${btn("signBack","Kembali tanpa tanda tangan")}</article></div>`;
+      } else if (this.detail === -3) {
         body = `<div class="panes"><article><i>PRO LICENSE</i><h3>Promotor lokal</h3><p>Rekor amatir ${rec(c.am)} tetap tersimpan. Kamu mulai dari 0-0-0 sebagai profesional.</p><em>Pilih pelatih • +${dollars(terms(c, 0).paid)} · komisi ${terms(c, 0).split}%</em></article><article class="camp"><i>BIAYA DAFTAR + MINGGUAN</i>${coaches.map((n, i) => btn("lic" + i, n + " · $" + wages[i], i === 0, c.cash + terms(c, 0).paid < wages[i])).join("")}</article></div>`;
       } else {
         const list = offers(c);
@@ -207,12 +217,12 @@ export class Hub {
         this.choice = Math.min(this.choice, list.length - 1);
         const deal = list[this.choice],
           f = rival(c, deal.foe);
-        body = `<div class="panes fightgrid"><article class="opcard"><div class="ophead">${portrait("foe")}<div><i>${flag(f.nation)}${f.nation} • ${f.age} TH</i><h2>${f.name}</h2>${tale(f)}<p>${rec(f)} &nbsp; • &nbsp; ${f.ko} KO</p></div></div>${stats({ stats: effective(f) })}</article>
- <article class="deal"><div class="pager">${btn("opprev", "‹", false, list.length === 1)}<i>${active ? "KONTRAK" : "TAWARAN " + (this.choice + 1) + " / " + list.length}</i>${btn("opnext", "›", false, list.length === 1)}</div>
+        body = `<div class="panes fightgrid"><article class="opcard"><div class="ophead">${portrait("foe")}<div><i>${flag(f.nation)}${f.nation} • ${f.age} TH</i><h2>${f.name}</h2>${tale(f)}<small>${personality(f)}${npcNickname(f)?" · "+npcNickname(f):""}</small><p>${rec(f)} &nbsp; • &nbsp; ${f.ko} KO</p></div></div>${stats({ stats: effective(f) })}</article>
+ <article class="deal">${this.signed?'<div class="signature-stamp">✓ KONTRAK AKTIF</div>':""}<div class="pager">${btn("opprev", "‹", false, list.length === 1)}<i>${active ? "KONTRAK" : "TAWARAN " + (this.choice + 1) + " / " + list.length}</i>${btn("opnext", "›", false, list.length === 1)}</div>
  <h3>${deal.kind}</h3><em>${deal.belts.map((i) => titles[i]).join(" + ") || divisions[c.div]}</em>
  <p>H${deal.date} &nbsp; · &nbsp; ${deal.rounds} RD &nbsp; · &nbsp; Kesiapan ${readiness}%<br>${c.pro ? "Purse " + dollars(deal.purse) + " · fee " + (deal.share ?? 0) + "% · bonus " + dollars(deal.bonus) : "Amatir • Tanpa bayaran laga"}</p>
- ${active ? btn(locked ? "bout" : "skip", locked ? "Naik ring »" : "Lompat ke hari laga »", true) : `<div class="duo">${btn("decline", tournamentOpen(c) ? "Mundur" : "Tolak +3 hari")}${btn("sign", "Terima", true)}</div>`}
- ${!active && ready(c) ? btn("license", "Lisensi pro »", true) : '<div class="mini">' + agenda(c) + "</div>"}</article></div>`;
+ ${active ? btn(locked ? "bout" : "skip", locked ? "Naik ring »" : "Lompat ke hari laga »", true)+btn("desk-camp","Training Camp")+btn("desk-fightcard","Fight Card") : `<div class="duo">${btn("decline", tournamentOpen(c) ? "Mundur" : "Tolak +3 hari")}${btn("sign", "Terima", true)}</div>`}
+ ${!active&&c.plus?.manager?btn("recommend","Saran Manager"):""}${!active && ready(c) ? btn("license", "Lisensi pro »", true) : '<div class="mini">' + agenda(c) + "</div>"}</article></div>`;
       }
     } else if (this.tab === 3) {
       const group = c.world[this.div],
@@ -251,7 +261,7 @@ export class Hub {
  <div class="mini">${champ ? "H" + beltState.due + " • " + beltState.defenses + " defense" : "Perebutan berikutnya"} · ${challenger?.name ?? ""}</div></article></div>`;
     } else if (this.tab === 4) {
       body = `<div class="panes"><article><i>HIDUP ${dollars(rent(c))} • H${nextMonth(c)}</i><h2>${dollars(c.cash)}</h2><em>+${dollars(c.income)} &nbsp; / &nbsp; −${dollars(c.expenses)}</em>
- <div class="shop">${btn("work", "Bantu gym +2 hari • +$110", true, locked || (!!active && active.date - c.day < 2))}${btn("gear", "Gear +6 sesi • $85", false, locked || c.cash < 85 || c.gear > 0)}${btn("clinic", "Fisio +1 hari • $45", false, locked || c.cash < 45 || c.energy >= 100)}</div></article>
+ <div class="shop">${btn("work", "Bantu gym +2 hari • +$110", true, locked || (!!active && active.date - c.day < 2))}${btn("gear", "Gear +6 sesi • $85", false, locked || c.cash < 85 || c.gear > 0)}${btn("clinic", "Fisio +1 hari • $45", false, locked || c.cash < 45 || c.energy >= 100)}${btn("desk-lifestyle","Lifestyle & Brand")}</div></article>
  <article><i>TRANSAKSI • SALDO AWAL ${dollars(c.opening)}</i>${feed(
    c.ledger
      .slice(this.page * 6, this.page * 6 + 6)
@@ -265,7 +275,7 @@ export class Hub {
       body = `<div class="panes careerlog"><article><i>${c.name} / ${stage(c)}</i><p>Amatir ${rec(c.am)} · Pro ${rec(c)} · ${c.ko} KO<br>${c.height} cm · ${weights[c.div]} kg · Reach ${c.span} cm · ${styles[c.style]}</p>
  <div class="awards">${titles.map((_, i) => `<span style="opacity:${own.includes(i) ? 1 : 0.28}">${belt(i)}</span>`).join("")}</div>
  <p>${c.collection.length} sabuk dunia · ${c.regional.length} regional · ${c.cups} piala</p>
- ${pick("move", divisions, this.move)} ${btn("transfer", "Pindah +" + changeDays(c, this.move) + " hari", false, !c.pro || c.retired || c.injury > c.day || !!c.contract || c.div === this.move)}</article>
+ ${btn("desk-nickname","Nickname")}${btn("desk-social","Social feed")}${pick("move", divisions, this.move)} ${btn("transfer", "Pindah +" + changeDays(c, this.move) + " hari", false, !c.pro || c.retired || c.injury > c.day || !!c.contract || c.div === this.move)}</article>
  <article><div class="duo">${btn("history", "Riwayat", this.detail !== -4)}${btn("collection", "Koleksi", this.detail === -4)}</div>
  ${this.records(c)}</article></div>`;
     }
@@ -401,6 +411,11 @@ export class Hub {
         case "stance":
           c.stance = c.stance === "Orthodox" ? "Southpaw" : "Orthodox";
           break;
+        case "advanceWeek": {
+          const result=advanceWeek(c);
+          this.message=result.days ? schedule(c).last : result.reason;
+          break;
+        }
         case "rest":
           advance(c, 1);
           break;
@@ -414,7 +429,19 @@ export class Hub {
             offers(c).length;
           break;
         case "sign":
-          sign(c, this.choice);
+          this.detail=-6;this.bargain=false;
+          break;
+        case "signBack":
+          this.detail=-1;this.bargain=false;
+          break;
+        case "negotiateFight":
+          this.bargain=true;
+          break;
+        case "recommend":
+          this.choice=recommend(c,offers(c));this.message="Manager memilih tawaran berdasarkan gelar, risiko, dan pendapatan.";break;
+        case "signConfirm":
+          if(!sign(c, this.choice,this.bargain)){this.message="Tawaran tidak berlaku";break;}
+          this.detail=-1;this.bargain=false;this.signed=true;
           this.choice = 0;
           this.message = "Kontrak aktif • Latihan atau istirahat sebelum laga";
           break;

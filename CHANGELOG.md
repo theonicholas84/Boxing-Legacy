@@ -1,3 +1,15 @@
+# V0.7 — The Sweet Science
+
+- Authored punch pose curves; refined anatomy, guard and connected arm silhouette.
+- Career fairness independent of Quick Fight settings, contextual opponent strategy.
+- Damage regions and conditional doctor examination / TKO.
+- Seven-day training plan with diminishing returns and budget/energy constraints.
+- Pro fight card booked into the world calendar; NPC results use existing simulator.
+- Contract review, negotiation, signature feedback and bout archive.
+- Staff contracts, cost and benefits; lifestyle, merchandise, fan sentiment, contextual stories, nickname and personality.
+- Career UI panel and navigation polish; PWA same-origin static cache vary fix.
+- 69 tests, production build and 20-year active career simulation; mobile browser emulation verified.
+
 # V0.6 — Beyond the Ring
 
 31 Desember 2026 · Pengembangan lanjutan dari V0.5 Living Boxing World.

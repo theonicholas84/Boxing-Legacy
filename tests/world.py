@@ -23,7 +23,7 @@ hit('tab2');hit('desk-events');hit('drow4');snap('events');hit('desk-amrank');sn
 hit('tab3');snap('rank');hit('desk-scout');snap('scout');hit('desk-belts');field('bookdiv',6);field('bookorg',2);snap('belt')
 hit('desk-pound');snap('pound');hit('desk-fame');snap('fame')
 hit('tab5');hit('desk-identity');snap('profile');hit('tab0');hit('desk-time');hit('dadvance91');snap('time')
-hit('tab2');hit('sign');hit('skip');hit('bout');hit('weighpass');hit('fast');t.wait_for_timeout(350);snap('fight')
+hit('tab2');hit('sign');hit('signConfirm');hit('skip');hit('bout');hit('weighpass');hit('fast');t.wait_for_timeout(350);snap('fight')
 t.keyboard.down('a');t.wait_for_timeout(410);snap('back');t.keyboard.up('a')
 t.keyboard.down('d');t.wait_for_timeout(380);snap('forward');t.keyboard.up('d');t.keyboard.press('l');t.wait_for_timeout(240);snap('hook')
 t.keyboard.press('Escape');hit('gym')

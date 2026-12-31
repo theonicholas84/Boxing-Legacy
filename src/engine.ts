@@ -14,6 +14,8 @@ export const attacks = [
 ];
 export class Boxer {
   steps = new Steps();
+  fairTiming = false;
+  cornerCare = 0;
   skills: number[] = Array(14).fill(0);
   punches = [0, 0, 0, 0];
   pressure = 0;
@@ -81,6 +83,9 @@ export class Boxer {
   breaks = 0;
   perfects = 0;
   bodyHits = 0;
+  headDamage = 0;
+  bodyDamage = 0;
+  medicalRound = 0;
   get slipping() {
     return (
       (this.state === "left" || this.state === "right") &&
@@ -214,9 +219,9 @@ export class Boxer {
     this.staminaDelay = 0.26;
     this.prep =
       wind * (1.15 - this.stats[1] * 0.003) +
-      (ai ? delay : 0) +
+      (ai && !this.fairTiming ? delay : 0) +
       (body ? 0.022 : 0);
-    if (follow && !ai) this.prep *= 0.87;
+    if (follow && (!ai || this.fairTiming)) this.prep *= 0.87;
     this.set(
       "attack",
       this.prep +
@@ -406,6 +411,10 @@ export class Bout {
   body = false;
   queuedBody = false;
   difficulty = 1;
+  careerRules = false;
+  medicalChecks = false;
+  patient?: Boxer;
+  doctorResult = "";
   freeze = 0;
   slow = 0;
   advance(dt: number) {
@@ -538,6 +547,10 @@ export class Bout {
     this.freeze = guard ? 0.018 : x.move >= 2 || x.counter ? 0.053 : 0.028;
     x.points += this.amateur ? (guard ? 0 : 1) : dmg + (guard ? 0 : 2);
     x.damage += Math.min(y.hp, dmg);
+    if(!guard) {
+      if(x.body)y.bodyDamage+=dmg;
+      else y.headDamage+=dmg;
+    }
     this.vigor = y.hp;
     y.hp = Math.max(0, y.hp - dmg);
     this.event(
@@ -561,6 +574,13 @@ export class Bout {
       this.standing = -1;
       this.slow = 0;
       this.event("Down", y);
+    } else if(this.medicalChecks && y.medicalRound!==this.round &&
+      !x.body && !guard && y.hp<31 && y.headDamage >= 74 && y.downs>0) {
+      y.medicalRound=this.round;
+      this.patient=y; this.phase="doctor"; this.clock=0; this.freeze=0;
+      for(const p of [this.a,this.b]) {p.set("idle");p.vx=0;p.vy=0;}
+      this.queue=-1;
+      this.event("Doctor",y);
     }
   }
   ai(dt: number) {
@@ -615,13 +635,25 @@ export class Bout {
         this.time = this.seconds;
         for (let x of [a, b]) {
           x.sp = Math.min(100, x.sp + 31 + x.recovery * 0.15);
-          x.hp = Math.min(100, x.hp + 8 + x.recovery * 0.09);
+          x.hp = Math.min(100, x.hp + 8 + x.recovery * 0.09 + x.cornerCare*3);
           x.rd = 0;
           x.uses = 0;
           this.cooldown = 0;
           x.points = 0;
         }
         this.reset(true);
+      }
+      return;
+    }
+    if(this.phase==="doctor") {
+      const p=this.patient!;
+      if(this.clock>=2.7) {
+        if(p.headDamage>=100 && (p.hp<24 || p.downs>=2)){
+          this.doctorResult="Doctor stoppage";this.finish("Doctor TKO",p===a?-1:1);
+        } else {
+          this.doctorResult="Cleared";p.vx=p.vy=0;this.patient=undefined;
+          this.phase="fight";this.clock=0;this.think=.45;this.event("Bell");
+        }
       }
       return;
     }

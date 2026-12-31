@@ -1,3 +1,5 @@
+import {weekly as trainingPlan, changeSession} from "./weekly";
+import { extra, staff, recruit, releaseStaff, properties, buyAsset, nicknames, chooseNickname, staffPortrait } from "./careerplus";
 import {
   disciplines,
   effects,
@@ -54,6 +56,12 @@ import { rec } from "./ranking.ts";
 import type { Hub } from "./hub";
 const links: Record<string, string> = {
   people: "Fans",
+  team:"Team",
+  lifestyle:"Lifestyle",
+  contracts:"Kontrak",
+  fightcard:"Fight card",
+  social:"Social",
+  nickname:"Nickname",
   skills: "Spesialisasi",
   talk: "Dialog",
   camp: "Camp",
@@ -80,8 +88,8 @@ const links: Record<string, string> = {
 };
 const groups = [
   ["mail", "news", "time", "people", "talk"],
-  ["skills", "camp", "weight", "promoter"],
-  ["events", "tree", "promoter", "camp"],
+  ["skills", "camp", "weight", "team"],
+  ["events", "tree", "promoter", "contracts"],
   ["belts", "pound", "fame", "amrank"],
   ["money", "brands", "promoter", "mail"],
   ["identity", "friends", "records", "contacts", "media"],
@@ -192,23 +200,33 @@ export class Desk {
     const n = this.index;
     const pool = c.world.flatMap((x) => x.pool);
     switch (this.mode) {
+      case "team": {
+        const p=extra(c);
+        const role=n<3?"cutman":"manager", st=staff[n]??staff[0], t=p[role];
+        return pair(title("YOUR CORNER","Staf profesional")+this.rows(staff.map(f=>f.name+" • "+f.role),5,true),title(role,st.name)+staffPortrait(st.id)+paragraph(st.nation+" · "+st.age+" TH · REP "+st.reputation+" · "+st.trait)+paragraph("Quality "+st.quality+" • Gaji $"+st.salary+"/minggu • 182 hari")+(t?.id===st.id?paragraph("Aktif s.d. H"+t.until)+btn("drelease","Akhiri kontrak"):btn("drecruit","Review & sign",true,c.rep<st.reputation-30||c.cash<st.salary))+btn("dautocoach",p.autoCoach?"Coach auto: aktif":"Delegasikan auto plan",!!p.autoCoach)+paragraph("Coach tetap dikelola di Gym."));
+      }
+      case "lifestyle": {
+        const p=extra(c),a=properties[n]??properties[0];
+        return pair(title("LIFESTYLE","Personal brand")+this.rows(properties.map((a,i)=>(p.assets.includes(i)?"✓ ":"")+a.name),5,true),title("PROPERTY / GEAR",a.name)+paragraph("$"+a.cost+" • Perawatan $"+a.upkeep+"/bulan")+paragraph(a.perk)+btn("dbuyasset","Beli",true,p.assets.includes(n)||c.cash<a.cost)+paragraph("Fans "+c.fans+" • Sentimen "+p.sentiment+"%"));
+      }
+      case "fightcard": {
+        const e=extra(c).card;
+        return e?pair(title(e.position,e.arena)+paragraph("H"+e.date+" • "+e.promoter)+paragraph(c.name+" • "+(c.contract?.kind??"Acara selesai")),title("MATCHDAY","Fight Card")+this.rows(e.fights.map((f,i)=>(i===0?"Undercard":"Co-main")+" · "+f.leftName+" vs "+f.rightName+"<br>"+f.result),4,false,"Turnamen amatir")):pair(title("MATCHDAY","Belum ada acara"),paragraph("Tandatangani kontrak untuk mengetahui acara."));
+      }
+      case "contracts": {
+        const p=extra(c),t=p.contracts[n];
+        return pair(title("CONTRACT ARCHIVE","Riwayat kontrak")+this.rows(p.contracts.map(x=>x.status+" • "+x.name),5,true),t?title(t.status,t.name)+paragraph(t.kind+" • H"+t.day+" → H"+t.date)+paragraph("Purse $"+t.purse+" • Komisi "+t.fee+"% • Bonus $"+t.bonus):title("CONTRACT","Belum ada kontrak tercatat"));
+      }
+      case "social": {
+        const p=extra(c);
+        return pair(title("FAN SENTIMENT",p.sentiment+"%")+paragraph(c.fans+" fans · loyalitas "+c.loyalty+"%")+paragraph("Sentimen mengikuti hasil laga, lawan dan aktivitas."),title("SOCIAL FEED","Komentar fans")+this.rows(p.social,4,false,"Belum ada reaksi pertandingan"));
+      }
+      case "nickname": {
+        const p=extra(c);return pair(title("FIGHTER IDENTITY",p.nickname||c.name)+paragraph("Pilih julukan atau dapatkan melalui perjalanan karier."),this.rows(nicknames.map(x=>x||"Tanpa julukan"),5,true)+btn("dnickname","Gunakan julukan",true));
+      }
       case "skills": {
-        const i = Math.min(n, 13),
-          val = c.skills[i],
-          cost = focusCost(c, i);
-        const deny = c.retired
-          ? "Pensiun"
-          : c.injury > c.day
-            ? "Cedera • pulih H" + c.injury
-            : c.energy < 22
-              ? "Butuh 22 energi"
-              : c.cash < cost.price
-                ? "Saldo kurang"
-                : c.contract && c.day + cost.days > c.contract.date
-                  ? "Waktu camp kurang"
-                  : used(c.skills) >= capacity || val >= 100
-                    ? "Batas tercapai"
-                    : "";
+        const i=Math.min(n,13),val=c.skills[i];
+        const deny=c.retired?"Pensiun":used(c.skills)>=capacity||val>=100?"Batas tercapai":"";
         return pair(
           "<i>FOKUS • " +
             used(c.skills) +
@@ -228,14 +246,8 @@ export class Desk {
             '<div class="meter"><div style="background:#5ddcd4;width:' +
             val +
             '%"></div></div>' +
-            paragraph(
-              "$" +
-                cost.price +
-                " • " +
-                cost.days +
-                " hari • 22 energi. Progres melambat di level tinggi.",
-            ) +
-            btn("dfocus", deny || "Latihan fokus", true, !!deny),
+            paragraph("Tambahkan fokus ke kalender mingguan. Progres ditentukan intensitas, kondisi, coach dan kapasitas.") +
+            btn("dfocus",deny||"Atur fokus mingguan",true,!!deny),
         );
       }
       case "camp": {
@@ -1073,7 +1085,18 @@ export class Desk {
     if (!this.mode || !id.startsWith("d")) return false;
     const n = Number(id.match(/\d+$/)?.[0] ?? 0);
     const m = c.mail[this.index];
-    if (id === "dfocus") focus(c, this.index, advance);
+    if (id === "drecruit") { h.message=recruit(c,this.index)?"Kontrak staf aktif":"Tidak memenuhi syarat"; }
+    else if(id==="dautocoach") {const p=extra(c);p.autoCoach=!p.autoCoach;}
+    else if(id==="drelease") {h.message=releaseStaff(c,this.index<3?"cutman":"manager")?"Staf dilepas":"Saldo tidak cukup";}
+    else if(id==="dbuyasset") {h.message=buyAsset(c,this.index)?"Aset diperoleh":"Tidak tersedia";}
+    else if(id==="dnickname") chooseNickname(c,this.index);
+    else if (id === "dfocus") {
+      const plan=trainingPlan(c);
+      plan.focus=this.index;
+      changeSession(c,(c.day-1)%7,this.index>=10?6:4);
+      h.reset(c,1);
+      h.message="Fokus ditambahkan ke kalender";
+    }
     else if (id.startsWith("dplan")) setPlan(c, n);
     else if (id === "dpromo") promotion(c, advance);
     else if (id.startsWith("dreply")) {

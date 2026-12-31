@@ -10,5 +10,5 @@ writeFileSync(
   `const name='legacy-${Date.now()}'
 self.addEventListener('install',e=>e.waitUntil(caches.open(name).then(c=>c.addAll(${JSON.stringify(files)})).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('legacy-')&&k!==name).map(k=>caches.delete(k)))).then(()=>clients.claim())))
-self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))})`,
+self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===self.location.origin)e.respondWith(caches.open(name).then(c=>c.match(e.request,{ignoreVary:true})).then(r=>r||fetch(e.request)))})`,
 );

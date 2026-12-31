@@ -17,11 +17,11 @@ def shot(k):
 def state():
  return json.loads(t.evaluate("localStorage['legacy.career']"))
 hit('new');t.locator('input').fill('Theo');field('div',3);field('stance',1);field('hair',1);field('style',2);shot('create');hit('start');shot('home')
-hit('tab1');hit('t2');shot('train');hit('camp');shot('camp')
+hit('tab1');hit('advanceWeek');shot('train');hit('camp');shot('camp')
 hit('tab3');field('division',8);field('org',2);shot('rank');hit('nextrank')
 hit('tab4');hit('work');shot('cash')
-hit('tab5');shot('profile');hit('tab2');shot('offer');hit('decline');hit('sign');shot('signed');hit('skip')
-assert state()['style']==2 and state()['stats'][2]>45 and state()['contract']
+hit('tab5');shot('profile');hit('tab2');shot('offer');hit('decline');hit('sign');hit('signConfirm');shot('signed');hit('skip')
+assert state()['style']==2 and state()['xp']>0 and state()['contract']
 t.evaluate('navigator.serviceWorker.ready.then(()=>true)')
 t.context.set_offline(True)
 t.reload();hit('gym');hit('home')

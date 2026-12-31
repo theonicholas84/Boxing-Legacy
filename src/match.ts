@@ -1,5 +1,5 @@
 import { Bout } from "./engine.ts";
-import { adjusted, type Fighter, type Look, roster } from "./roster.ts";
+import { adjusted, type Fighter, type Look, roster, personality } from "./roster.ts";
 export type Entrant = Look & {
   skills?: number[];
   nation?: string;
@@ -9,18 +9,22 @@ export type Entrant = Look & {
   rep?: number;
   fans?: number;
   name: string;
+  nickname?:string;
   stance: string;
   stats: number[];
   style: number;
 };
 export type Card = {
   seconds?: number;
+  careerRules?: boolean;
+  cutman?:number;
   left: Entrant;
-  right: Fighter;
+  right: Fighter & {nickname?:string};
   arena: number;
   rounds: number;
   difficulty: number;
   fatigue: number;
+  opponentFatigue?:number;
   amateur?: boolean;
   effective?: number[][];
   title: string;
@@ -34,9 +38,13 @@ export function makeBout(card: Card) {
   const b = new Bout(
     card.effective?.[0] ?? adjusted(left.stats, left.div, left.build, fatigue),
     skill,
-    difficulty,
+    card.careerRules ? 1 : difficulty,
     left.stance,
   );
+  b.careerRules = !!card.careerRules;
+  b.medicalChecks = true;
+  b.a.cornerCare = (card.cutman??0)/100;
+  b.a.fairTiming = b.b.fairTiming = b.careerRules;
   // Longer cards reward sustained pressure and winning on points.
   b.seconds = b.time = card.seconds ?? 60;
   b.amateur = !!card.amateur;
@@ -71,7 +79,7 @@ export function makeBout(card: Card) {
   b.style = ["Out-boxer", "Brawler", "Counterpuncher", "Boxer-puncher"][
     right.style
   ];
-  b.pressure = right.tendency;
+  b.pressure = Math.min(1,Math.max(0,right.tendency+(card.careerRules?({Ambisius:0.12,Loyal:0,Profesional:-0.04,"Percaya diri":0.09,Temperamental:0.18,Pragmatis:-0.1}[personality(right)]):0)));
   b.b.lead = right.stance === "Southpaw" ? 1 : -1;
   b.b.stats =
     card.effective?.[1] ?? adjusted(right.stats, right.div, right.build);
@@ -83,6 +91,8 @@ export function makeBout(card: Card) {
   b.b.steps.reset(b.b);
   b.a.sp = Math.max(55, 100 - fatigue * 0.52);
   b.a.hp = Math.max(78, 100 - Math.max(0, fatigue - 50) * 0.4);
+  const otherFatigue=card.opponentFatigue??0;
+  if(card.careerRules){b.b.sp=Math.max(55,100-otherFatigue*0.52);b.b.hp=Math.max(78,100-Math.max(0,otherFatigue-50)*0.4);}
   return b;
 }
 export class Quick {
