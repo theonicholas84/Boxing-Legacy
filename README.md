@@ -1,29 +1,26 @@
-# BOXING LEGACY V0.4 — ROAD TO GLORY
+# BOXING LEGACY V0.5 — LIVING BOXING WORLD
 
-Game tinju arcade 2D berbahasa Indonesia. Mulai dari semifinal Piala Kota, ambil lisensi profesional, lalu kejar empat sabuk di kelas yang sama. Kalau ingin langsung bertanding, pilih **Quick Fight**. Mode itu memakai roster dan pengaturan pertandingan sendiri.
+Game tinju arcade pixel art 2D berbahasa Indonesia, dikembangkan dari source **V0.4 Road to Glory**. Phaser 3, TypeScript, Vite, Canvas 2D dan PWA tetap digunakan. **Quick Fight** langsung membuka pertandingan tanpa mengubah karier. **Career Mode** membawa petinju pemula dari Piala Kota ke empat sabuk dunia.
 
-Versi ini melanjutkan source V0.3 Fluid Boxing. Engine tetap Phaser 3 dengan TypeScript, Vite, Canvas 2D dan PWA. Seluruh petinju fiktif. WBA, WBC, IBF dan WBO digunakan sebagai nama referensi. Desain sabuk, kalender, ketentuan gelar, nominal uang dan ranking merupakan aturan permainan orisinal. Proyek pribadi ini tidak berafiliasi dengan organisasi tersebut.
-
-![Pertandingan Quick Fight di Crown Stadium](docs/fight.png)
+Proyek pribadi. Seluruh petinju fiktif. WBA, WBC, IBF, WBO, Top Rank, Matchroom Boxing, Golden Boy Promotions, Queensberry Promotions dan nama kompetisi dipakai sebagai referensi. Semua formula, komisi, kalender, kualifikasi, aturan juara, nilai uang dan desain grafis adalah bagian dari simulasi. Tidak ada afiliasi resmi.
 
 ## Langsung main
 
 1. Ekstrak seluruh ZIP. Gunakan Node.js 24.
 2. Di Windows, klik dua kali **MAIN-WINDOWS.cmd**. Di macOS atau Linux, buka terminal pada folder yang memuat file ini dan jalankan `node play.mjs`.
 3. Buka **http://127.0.0.1:4182** dan biarkan terminal aktif selama bermain. Tekan Ctrl+C untuk menghentikan server. Alternatif dengan Python 3 adalah `python -m http.server 4182 --bind 127.0.0.1 -d dist`.
-4. Pastikan tulisan di menu utama sudah **V0.4 • Road to Glory**. Launcher memakai build di `dist/` dan dapat berjalan tanpa internet atau instalasi paket npm. Hindari membuka HTML lewat file manager secara langsung.
+4. Pastikan tulisan di menu utama sudah **V0.5 • Living Boxing World**. Launcher memakai build di `dist/` dan dapat berjalan tanpa internet atau instalasi paket npm. Hindari membuka HTML lewat file manager secara langsung.
 
 Untuk HP, buka situs hasil deployment HTTPS dalam landscape. Setelah kunjungan pertama, biarkan aset dimuat, pilih instal atau tambahkan ke layar utama jika tersedia, kemudian coba muat ulang dengan mode pesawat. Launcher lokal hanya mendengarkan di perangkat yang menjalankannya.
 
-## Bawa save lama
+## Melanjutkan V0.4
 
-Gunakan browser, profil, protokol, nama host dan port yang sama. `localhost` dan `127.0.0.1` merupakan dua penyimpanan berbeda. Untuk pembaruan di Vercel gunakan domain produksi yang sama. Tutup tab lama, muat secara online dan refresh sesudah service worker baru aktif. Pilih **Continue Career**. Hindari menghapus data situs.
+Gunakan **Continue Career** di browser, profil, protokol, host dan port yang sama. Di Vercel gunakan domain produksi yang sama. Tutup tab versi lama, buka situs saat online, tunggu cache baru aktif lalu muat ulang. Periksa nomor versi di menu. Jangan hapus data situs. `localhost` dan `127.0.0.1` memiliki penyimpanan berbeda.
 
-- Satu slot autosave lokal memakai `legacy.career`. Format 1 dengan empat atribut dimigrasikan ke format 2 saat dimuat dan disimpan pada interaksi karier berikutnya. Pengaturan tersimpan terpisah di `bl.options`.
-- Nama, kostum, rekor, hari, XP, uang, energi dan empat atribut sebelumnya dibawa. Stance lama dipertahankan dengan Orthodox sebagai nilai awal jika kosong. Technique dan Recovery mulai dari 45.
-- Save dengan pertandingan atau level lama ditempatkan di jalur pro Lightweight. Level 5 ke atas memperoleh regional dan juara level 6 masuk sebagai juara WBA. Dunia NPC, pelatih, transaksi dan rekor amatir dimulai dari data baru karena belum ada dalam format lama.
-- Autosave berlangsung di hub dan saat hasil laga karier diputuskan. Keluar di tengah pertandingan mempertahankan kontrak di hari laga. Pertarungan yang belum selesai diulang dari awal. Hindari dua tab karier aktif sekaligus.
-- **Settings → Reset career** dan penggantian karier meminta konfirmasi. Penyimpanan lokal tidak tersinkron antargawai.
+- Satu slot lokal `legacy.career` menyimpan karier. `bl.options` menyimpan pengaturan. Simpanan versi 2 dari V0.4 dimigrasikan ke format 3 saat karier dimuat dan disimpan di hub. Nama, penampilan, rekor, XP, atribut, saldo, roster, koleksi, kepemilikan sabuk dan kontrak laga dilanjutkan.
+- Data yang belum ada di V0.4 memakai Indonesia, umur 19 tahun dan kelas saat migrasi sebagai kelas alami. Arsip pemerintahan juara dimulai pada hari migrasi dengan jumlah pertahanan lama bila ada. Tanggal lama dan nama penantang yang tidak tercatat tidak direka ulang. Promotor baru dapat dipilih setelah laga yang masih terikat kontrak.
+- Save format 1 dari versi lebih awal tetap didukung. Technique dan Recovery dimulai dari 45, stance kosong memakai Orthodox, progres petinju lama ditempatkan di Lightweight. Level 5 dan 6 membawa gelar regional, level 6 juga membawa gelar WBA.
+- Autosave dilakukan di hub dan setelah hasil pertandingan karier ditetapkan. Keluar saat bertanding menyimpan kontrak di hari pertandingan dan mengulang laga saat dibuka kembali. Hindari membuka dua tab karier sekaligus. Tidak ada sinkronisasi antarperangkat. Reset dari Settings dan penggantian karier meminta konfirmasi.
 
 ## Kendali
 
@@ -44,45 +41,61 @@ Gunakan browser, profil, protokol, nama host dan port yang sama. `localhost` dan
 
 - Bar merah menunjukkan HP, biru stamina, dan kuning ketahanan guard. Dodge memakai 3 stamina dan mengembalikannya satu kali saat berhasil. Perfect dodge memberi slow motion dan kesempatan counter.
 - Clinch memulihkan 14 stamina untuk kedua pihak, maksimal dua kali per petinju per ronde. Ada jeda bersama 11 detik. Wasit memisahkan kedua petinju sebelum laga lanjut.
-- Saat jatuh, ketuk GET UP! berulang. Sistem membatasi satu input setiap 140 ms dan memperhitungkan Stamina, Recovery, stamina tersisa, kondisi sebelum jatuh dan jumlah knockdown. Hitungan 10 dipadatkan menjadi 6 detik. Tiga knockdown dalam ronde yang sama menghasilkan TKO.
-- Setiap ronde berlangsung 60 detik waktu laga. Skor ronde mempertimbangkan kerusakan, pukulan efektif dan knockdown. Skor ronde selesai dapat tetap nol jika KO atau TKO terjadi di ronde pertama.
+- Saat jatuh, ketuk GET UP! berulang. Sistem membatasi satu input setiap 140 ms dan memperhitungkan Stamina, Recovery, stamina tersisa, kondisi sebelum jatuh dan jumlah knockdown. Hitungan 10 dipadatkan menjadi 6 detik. TKO terjadi setelah dua knockdown dalam satu ronde amatir atau tiga dalam satu ronde pro dan Quick Fight.
+- Setiap ronde berlangsung 60 detik waktu laga. Skor pro mempertimbangkan kerusakan, pukulan efektif dan knockdown. Di amatir, pukulan bersih bernilai satu poin, damage lebih ringan dan hasil seri dipecahkan agar bagan berlanjut. Skor ronde selesai dapat tetap nol jika KO atau TKO terjadi di ronde pertama.
 - Quick Fight menyediakan 9 divisi, 22 petinju per divisi, 3 arena, pilihan 1/3/6/8/12 ronde dan AI Santai, Normal atau Pro. Stance pemain dapat diganti sebelum bel berbunyi. Tingkat kesulitan karier mengikuti Settings.
 
-## Career Hub
+## Menjalani karier
 
-| Tab | Cara bermain |
+Pilih nama, salah satu dari 24 negara, usia 18–22, kelas, stance, gaya bertarung, penampilan dan gym. Modal awal $200 sebelum biaya gym, enam atribut dasar 45, reputasi dan popularitas nol. Karier menggunakan 52 minggu per musim. H adalah hari absolut, M adalah minggu dan T adalah tahun permainan. Menutup aplikasi tidak memajukan waktu.
+
+| Tab | Kegiatan |
 | --- | --- |
-| Home | Lihat kesiapan, agenda, posisi organisasi, rekor dan tenggat pertahanan gelar. Ganti stance sebelum hari laga. Istirahat satu hari, satu minggu atau langsung ke pertandingan. |
-| Training | Pilih Heavy Bag, Speed Bag, Jump Rope, Sparring, Mitt Drills atau Breathing. Buka Gym & Coach untuk berpindah fasilitas. Ketuk Training lagi untuk kembali. |
-| Fight | Telusuri tawaran dengan panah, lihat kemampuan lawan dan syarat kontrak. Tolak untuk maju tiga hari atau terima untuk mengunci jadwal. |
-| Rankings | Pilih divisi dan organisasi. Tiga halaman menampilkan peringkat 1–15. Ketuk nama juara atau penantang untuk melihat atribut dan menelusuri riwayat. |
-| Finance | Lihat pendapatan, pengeluaran, saldo dan 100 transaksi terkini. Beli gear, fisioterapi atau bantu gym. |
-| Profile | Riwayat karier, piala, sabuk yang pernah diraih, dan permohonan pindah divisi. |
+| Home | Periksa kesiapan, ranking, tenggat, Inbox, Boxing News dan Kalender. Ganti stance sebelum hari laga. Lompati 7, 28 atau 91 hari. |
+| Training | Latih Strength, Speed, Stamina, Defense, Technique atau Recovery. Atur gym, pelatih dan promotor. Bandingkan atribut dasar, nilai di ring dan proyeksi kelas baru lewat Kelas & fisik. |
+| Fight | Pilih tawaran, periksa Scout, terima atau tolak. Buka Turnamen dan Bagan untuk melihat jadwal, lawan serta hasil. Kontrak yang sudah ditandatangani mengunci lawan hingga hari laga. |
+| Rankings | Pilih organisasi dan divisi, telusuri 15 penantang dan profil NPC. Sabuk memuat arsip masa juara dan hasil pertahanan. P4P, Hall of Fame dan ranking amatir memiliki halaman sendiri. |
+| Finance | Periksa saldo, arus kas dan transaksi. Bantu gym untuk mendapat $110 dalam dua hari. Beli perlengkapan atau pemulihan bila perlu. |
+| Profile | Lihat rekor, koleksi gelar, medali, rivalitas dan arsip pensiunan. Pensiun melepaskan sabuk dan mengakhiri kalender secara permanen untuk slot tersebut. |
 
-| Rankings | Tawaran unifikasi |
+### Amatir
+
+Negara menentukan peserta lokal, jalur federasi dan benua. Pilih **Fight → Turnamen**, daftar, lalu terima kontrak pertandingan. Pilih lompat ke hari laga dan naik ring. Setelah menang, buka Fight lagi untuk menandatangani babak berikutnya. Jika terlambat lebih dari tujuh hari dari jadwal tanpa kontrak, kesempatan bertanding lewat.
+
+| Kejuaraan | Syarat masuk |
 | --- | --- |
-| ![Peringkat dan statistik](docs/ranking.png) | ![Pertandingan untuk empat gelar](docs/unification.png) |
+| Piala Kota | Terbuka, empat peserta. |
+| Nasional | Juara lokal atau tiga kemenangan amatir. |
+| Kontinental | Medali nasional membuka seleksi tim negara. |
+| World Boxing Cup | Tim nasional dan 130 poin prestasi. |
+| World Boxing Championships | Tim nasional dan 200 poin prestasi. |
+| Kualifikasi Olimpiade | Tim nasional dan 180 poin prestasi. |
+| Olimpiade | Emas atau perak di kualifikasi siklus yang sama. Siklus berlangsung empat musim. |
 
-### Jalur gelar
+Enam turnamen setelah Piala Kota memakai delapan peserta. Di turnamen delapan peserta, kekalahan di semifinal memberi perunggu. Amatir tidak menghasilkan purse. Rekor amatir dan pro terpisah. Dua kemenangan dan 100 XP setelah turnamen selesai cukup untuk mengambil lisensi profesional. Bertahan di amatir dapat menaikkan nilai rekrutmen dan membuka promotor lebih besar.
 
-1. Buat petinju, pilih kelas, bentuk tubuh, tampilan, stance, gaya dan gym awal. Out-boxer unggul dalam pergerakan, Brawler pada pukulan berat, Counterpuncher saat membalas, Boxer-puncher saat mengombinasikan pukulan.
-2. Menangkan semifinal dan final Piala Kota untuk mengangkat piala. Laga amatir memberi XP tanpa purse. Setelah minimal dua kemenangan amatir dan 100 XP, ambil **Lisensi pro** di Fight. Pilih pelatih. Tiga hari kemudian rekor pro dimulai dari 0-0-0.
-3. Cari kontrak debut. Tiga kemenangan pro dan peringkat 15 besar di salah satu organisasi membuka tawaran regional. Setelah juara regional, kejar 5 besar untuk mendapat tawaran gelar dunia dari organisasi tersebut.
-4. Pilih pertahanan atau unifikasi. Pertandingan bisa mempertaruhkan lebih dari satu gelar. Dua atau tiga sabuk berarti Unified, empat berarti Undisputed. Seri mempertahankan pemegang gelar lama.
-5. Pertahanan wajib aktif setelah 90 hari. Begitu jatuh tempo, lawan adalah penantang tertinggi yang memenuhi syarat. Tandatangani kontrak dalam 28 hari berikutnya agar gelar tidak dicabut. Tawaran dan kontrak mencantumkan semua sabuk yang dipertaruhkan.
-6. Setelah menjadi profesional, pindah kelas lewat Profile ketika tidak terikat kontrak. Persiapan berlangsung 14 hari ditambah 7 hari per selisih kelas. Sabuk dunia aktif dilepas, koleksi tetap tersimpan. Berat dan penyesuaian atribut berubah, sedangkan tinggi dan bentang lengan tetap.
+### Kontrak dan empat sabuk
 
-Kelas tersedia dari Lightweight, Super Lightweight, Welterweight, Super Welterweight, Middleweight, Super Middleweight, Light Heavyweight, Cruiserweight hingga Heavyweight. Bobot dalam kg adalah bobot representatif game. Masing-masing kelas memiliki 22 NPC pro dan empat posisi juara. Enam peserta amatir menjadi lawan di Piala Kota. Simulasi mingguan memperbarui rekor, rating, penantang dan gelar. Penjadwalan melindungi lawan serta sabuk yang sudah terikat kontrak. Dunia disimpan bersama seed agar pemuatan ulang tidak mengacak kalender. Pada pergantian musim 52 minggu, petinju menua, sebagian bisa berganti kelas dan pensiunan digantikan prospek baru.
+**Fight → Lisensi pro** membuka jalur lokal dengan pilihan pelatih. Untuk memilih promotor terlebih dahulu, masuk ke **Promotor**. Bandingkan bonus, pasar, jumlah laga, durasi dan persentase purse. Negosiasi mengurangi komisi tiga poin persentase dan bonus awal 30%, memperpanjang durasi enam bulan dan menambah satu laga. Kontrak aktif memberikan bonus saat berakhir jika target terpenuhi. Komisi laga yang sudah disepakati tetap tersimpan pada kontrak laga.
 
-### Latihan dan uang
+- **Regional** memerlukan tiga kemenangan di kelas saat ini, REP 12 dan Top 15. **Gelar dunia** memerlukan gelar regional aktif, satu musim menjadi pro, REP 30, dua kemenangan berkualitas atas lawan berperingkat dan Top 5 di organisasi tujuan. Kesiapan lawan dan jadwal ikut menentukan ketersediaan tawaran.
+- Saat pertama menantang juara dengan beberapa sabuk, tiap sabuk tambahan menaikkan syarat sebesar 182 hari pengalaman pro, 10 REP dan satu kemenangan atas Top 15. Setelah memegang sabuk, menangkan pertahanan, capai REP 42 dan tunggu setidaknya 112 hari sejak tambahan sabuk terakhir untuk unifikasi.
+- Penantang yang kalah dalam laga gelar harus kembali menang dua kali dan memenuhi syarat peringkat. Penyelenggara bergilir ketika tenggat pertahanan beberapa sabuk sama. Tenggat normal 182 hari dengan masa tambahan 42 hari untuk menandatangani laga. Melewatkannya dapat mengosongkan sabuk dan mengurangi REP. Kalender panjang berhenti saat kewajiban mulai berlaku.
+- **REP** mencerminkan kualitas performa dan hasil. **POP** memengaruhi daya tarik ekonomi. **Skill** bergerak mengikuti kemampuan lawan dan hasil. **Ranking resmi** dihitung terpisah untuk tiap organisasi. Menang angka tetap membangun reputasi. Mengulang lawan lemah memberi manfaat kecil.
+- Surat memuat pengirim, detail, konsekuensi dan batas waktu. Dua tantangan layak yang kedaluwarsa atau empat penolakan layak mengurangi REP. Pemulihan, cedera, jadwal yang sudah terikat dan tantangan tidak seimbang memiliki pengecualian. Penalti tidak aktif dimulai setelah 140 hari bebas dari jadwal atau pemulihan dan berulang setiap 28 hari.
+- Satu latihan menghabiskan satu hari dan 18 energi. Pertumbuhan melambat pada atribut tinggi dan usia lanjut. Biaya hidup, gym dan pelatih dipotong mingguan. Jika dana kurang, pemain kembali ke Corner Gym dengan bantuan kebutuhan dasar. Sponsor laga mulai dari REP 18. Periksa Inbox untuk peluang tambahan.
 
-Setiap sesi menggunakan satu hari dan 18 energi serta menambah 6 XP. Hasil menurun setelah nilai 60 dan 80 dengan batas 95. Kesiapan di bawah 72% mengurangi atribut efektif. Beri waktu untuk pulih, terutama menjelang perebutan gelar. Penandatanganan memakai satu hari. Tanggal laga dihitung dari tanggal penawaran, yaitu tiga hari untuk amatir, tujuh hari untuk pro biasa atau regional, dan 14 hari untuk sabuk dunia. Laga dunia berlangsung hingga enam ronde dan laga karier lainnya hingga tiga ronde.
+### Kelas, usia dan dunia NPC
 
-Saldo awal $200. Biaya hidup $20 per minggu. Gym dan pelatih berbayar memungut biaya pendaftaran dan mingguan. Harbor meningkatkan hasil latihan di bawah 75, Summit membantu hingga batas atribut. Mira berfokus pada Speed, Defense dan Technique. Damar berfokus pada Strength, Stamina dan Recovery. Gear memberi tambahan untuk enam sesi di bawah 80. Purse dibayarkan apa pun hasilnya. Kemenangan menambah bonus kontrak dan bonus gelar jika berlaku. Sponsor otomatis mulai reputasi 18.
+Sembilan kelas tersedia dari Lightweight hingga Heavyweight. Berat acuan game berturut-turut 61, 63, 66, 69, 72, 76, 79, 90 dan 103 kg. Berat alami mengikuti kelas awal dan bentuk tubuh. Naik kelas umumnya menambah power dan mengurangi kecepatan. Turun kelas dapat mempercepat langkah dengan biaya power dan ketahanan. Tampilan proyeksi memakai kelelahan saat ini dan masa adaptasi awal. Selama persiapan, usia, biaya dan kalender tetap berjalan. Latihan Stamina dan Recovery mempercepat adaptasi.
 
-Jika kas tipis, bantu gym dua hari untuk mendapat $110 dengan biaya 10 energi. Jika tagihan tak terjangkau, klub mengalihkan petinju ke fasilitas gratis dan menutup kekurangan biaya hidup minimum. Seluruh nilai uang adalah mata uang permainan.
+Pindah kelas hanya tersedia bagi petinju pro di luar kontrak laga dan cedera. Sabuk dilepas, posisi dan progres regional kelas baru dimulai kembali. Nilai dasar, pengalaman dan koleksi historis tetap tersimpan. Usia, riwayat pertandingan, bentuk tubuh, potensi dan kondisi memengaruhi atribut efektif. Technique tetap bisa diasah saat fisik menurun.
 
-## Source dan deploy
+Dunia awal memuat 198 NPC pro dan 30 amatir. Penjadwalan pro berjalan mingguan, sirkuit amatir setiap dua minggu, dengan pertandingan bagan tambahan saat turnamen dimainkan. Kekuatan, kondisi, gaya dan variasi hasil ikut menentukan duel pro. Usia NPC bertambah bergiliran sepanjang musim. Petinju bisa pindah kelas, pensiun dan digantikan generasi baru. Simulasi hanya berjalan saat kalender bergerak.
+
+Arsip menyimpan masa kepemilikan sabuk dan pertahanan, rekor pensiunan, prestasi pemain dan riwayat karier. Untuk membatasi ukuran save, catatan terbaru dibatasi menjadi 12 pertandingan per NPC aktif, 96 berita utama, 12 berita amatir, 40 pesan dan 100 transaksi. Total pemasukan dan pengeluaran tetap dihitung sepanjang karier. Hall of Fame menerima pensiunan yang pernah undisputed, juara lebih dari satu kelas, punya enam pertahanan sabuk, juara dengan 32 kemenangan, atau pemain peraih emas Olimpiade.
+
+## Source, pengujian dan deploy
 
 Gunakan Node.js 24 dan npm. Jalankan perintah dari folder yang memuat package.json. Instalasi dependensi pertama membutuhkan akses registry npm.
 
@@ -100,14 +113,14 @@ Untuk GitHub, ekstrak ZIP dan unggah isinya termasuk source, aset dan lockfile. 
 
 | Lokasi | Peran |
 | --- | --- |
-| src/main.ts, src/style.css, src/glory.css | Phaser, tampilan, input keyboard dan multi-touch, HUD dan transisi |
-| src/ringside.ts, src/audio.ts | Lapisan tubuh, proyeksi, gerak sendi, arena, wasit, efek dan Web Audio |
-| src/engine.ts, src/footwork.ts, src/ai.ts | Simulasi 120 langkah per detik, collision, timing, AI dan penilaian |
-| src/roster.ts, src/match.ts, src/lobby.ts | Definisi fisik, pembentukan pertandingan dan Quick Fight |
-| src/hub.ts, src/career.ts | Enam tab, kalender, kontrak dan perkembangan |
-| src/ranking.ts, src/economy.ts, src/storage.ts | NPC, gelar, transaksi dan migrasi save |
-| public/ | Atlas menu dan lingkungan, sorakan, ikon dan manifest |
-| tools/ | Generator atlas lama, generator sorakan dan pembuat cache produksi |
-| tests/, licenses/, dist/ | Uji otomatis, lisensi dependensi dan game siap dimainkan |
+| src/main.ts, src/lobby.ts, src/hub.ts, src/desk.ts | Menu, input, Quick Fight, enam tab dan panel karier |
+| src/engine.ts, src/footwork.ts, src/steps.ts, src/ai.ts | Combat 120 langkah per detik, collision, pijakan, arah dan AI |
+| src/ringside.ts, src/audio.ts, src/match.ts | Sprite berlapis, arena, Web Audio dan konfigurasi pertarungan |
+| src/roster.ts, src/nations.ts, src/physical.ts | Identitas petinju, negara, usia dan efek kelas |
+| src/career.ts, src/competition.ts, src/management.ts | Kalender, bagan, kontrak, tawaran, rivalitas dan promotor |
+| src/ranking.ts, src/universe.ts | Simulasi NPC, arsip sabuk, P4P, berita dan pensiun |
+| src/economy.ts, src/storage.ts | Transaksi, save lokal dan migrasi |
+| public/, licenses/, tools/ | Atlas, audio, ikon, lisensi, generator aset dan cache produksi |
+| tests/, dist/ | Pengujian, fixture V0.4 dan game siap dimainkan |
 
-Aset siap digunakan. Untuk meregenerasi atlas menu dan lingkungan tersedia `python tools/bake.py` dengan Playwright dan Chromium. `python tools/crowd.py` meregenerasi sorakan. Petinju di ring dan potret baru digambar dari lapisan anggota tubuh 2D di runtime. Tiga frame lingkungan per arena disiapkan saat arena berganti dan efek benturan memakai ulang 12 partikel.
+Semua aset siap pakai. `python tools/bake.py` meregenerasi atlas menu dan lingkungan dengan Playwright dan Chromium. `python tools/crowd.py` meregenerasi sorakan. Petinju dan potret dirender dari lapisan tubuh 2D. Efek benturan mendaur ulang 12 partikel.

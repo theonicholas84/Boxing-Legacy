@@ -1,3 +1,4 @@
+import { codes } from "./nations";
 import { Ringside } from "./ringside";
 import { Hub, creator } from "./hub";
 import { Quick, makeBout, type Card, type Entrant } from "./match";
@@ -77,7 +78,7 @@ function home() {
   paused = false;
   page(
     "home",
-    `<div class="home"><i>★ &nbsp; RINGSIDE ARCADE &nbsp; ★</i><h1>BOXING<br><b>LEGACY</b></h1><nav>${c ? btn("gym", "Continue Career", true) : ""}${btn("new", "Career Mode", !c)}${btn("quick", "Quick Fight")}${btn("settings", "Settings")}</nav><footer><small>V0.4 • Road to Glory</small></footer></div>`,
+    `<div class="home"><i>★ &nbsp; RINGSIDE ARCADE &nbsp; ★</i><h1>BOXING<br><b>LEGACY</b></h1><nav>${c ? btn("gym", "Continue Career", true) : ""}${btn("new", "Career Mode", !c)}${btn("quick", "Quick Fight")}${btn("settings", "Settings")}</nav><footer><small>V0.5 • Living Boxing World</small></footer></div>`,
   );
 }
 function paint(
@@ -96,6 +97,7 @@ function paint(
   preview.a.look = p;
   preview.a.x = preview.a.y = 0;
   preview.a.angle = right ? 2.58 : 0.56;
+  preview.a.steps.reset(preview.a);
   ctx.save();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (head) ctx.translate(-219, -82);
@@ -157,6 +159,10 @@ ui.onchange = (e) => {
   }
   if (mode === "new") refreshDraft();
   if (mode === "gym") {
+    if (hub.desk.switchField(k, v)) {
+      gym();
+      return;
+    }
     if (k === "move") hub.move = v;
     else {
       if (k === "org") hub.org = v;
@@ -218,7 +224,13 @@ ui.onclick = (e) => {
   sound("Menu");
   if (mode === "gym" && c && id !== "home" && id !== "bout") {
     hub.act(c, id);
-    save();
+    // Reading a long title ledger or scrolling the news should not serialize a world.
+    if (
+      !/^(desk-|drow|dprev|dnext|dmore|dless|dall|dterms|bio|opprev|opnext|backrank|nextrank|older|newer|history|collection)/.test(
+        id,
+      )
+    )
+      save();
     gym();
     return;
   }
@@ -240,6 +252,8 @@ ui.onclick = (e) => {
           p.shorts,
           p.div,
           Math.floor(Math.random() * 2147483645) + 1,
+          codes[field("nation")],
+          18 + field("age"),
         ),
         p,
       );
@@ -321,7 +335,13 @@ function start() {
       sound(b.result > 0 ? "Win" : "Bell");
       sound("Crowd");
       if (career && !settled) {
-        reward = settle(c!, b.result, b.method);
+        reward = settle(c!, b.result, b.method, {
+          landed: b.a.landed,
+          thrown: b.a.thrown,
+          taken: b.b.damage,
+          damage: b.a.damage,
+          downs: b.a.downs,
+        });
         save();
         settled = true;
       }
@@ -369,7 +389,10 @@ function hud() {
     bar(current.left.name, 12) +
       bar(current.right.name, 552) +
       '<div class="announcement" hidden></div><button class="fast" data-action="fast">Skip »</button><div class="combo"></div><button class="target" data-key="7"></button><div class="timer"></div><div class="notice"></div><div class="signal"></div><div class="pausebox">' +
-      btn("pause", "Ⅱ") +
+      btn(
+        "pause",
+        '<svg width="21" height="23" viewBox="0 0 21 23" role="img" aria-label="Pause"><path fill="currentColor" d="M2 1H8V22H2ZM13 1H19V22H13Z"/></svg>',
+      ) +
       '</div><div class="stick"><div></div></div><div class="defend">' +
       control(4, "‹ Slip") +
       control(5, "Slip ›") +
@@ -463,7 +486,7 @@ function updateHUD() {
     phase === "down" &&
     b.fallen === a &&
     b.standing < 0 &&
-    a.rd < 3
+    a.rd < (b.amateur ? 2 : 3)
   );
   if (!rise.hidden)
     (rise.firstElementChild!.firstElementChild as HTMLElement).style.width =

@@ -1,3 +1,5 @@
+import { transferBelt } from "../src/universe.ts";
+import { changeDays } from "../src/physical.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -18,13 +20,7 @@ import {
   rival,
 } from "../src/career.ts";
 import { post, bills } from "../src/economy.ts";
-import {
-  ranking,
-  held,
-  changeClass,
-  replacement,
-  assign,
-} from "../src/ranking.ts";
+import { ranking, held, changeClass, replacement } from "../src/ranking.ts";
 import { Quick, makeBout } from "../src/match.ts";
 import { load, persist } from "../src/storage.ts";
 function reload(c) {
@@ -72,7 +68,11 @@ function bout(c, index = 0, result = 1) {
   assert.equal(settle(c, 1, "KO"), "");
   const f = structuredClone(rival(c, foe));
   advance(c, 200);
-  assert.deepEqual(f, rival(c, foe));
+  assert.equal(f.id, rival(c, foe).id);
+  assert.equal(
+    f.w + f.l + f.d,
+    rival(c, foe).w + rival(c, foe).l + rival(c, foe).d,
+  );
   assert.equal(c.day, date);
   assert.ok(!train(c, 0));
   assert.ok(settle(c, result, result ? "TKO" : "Decision"));
@@ -93,11 +93,15 @@ function start(div = 0) {
   return c;
 }
 function climb(c, n) {
-  for (let j = 0; j < 22 && held(c).length < n; j++) {
+  for (let j = 0; j < 42 && held(c).length < n; j++) {
     const index = offers(c).findIndex(
       (o) => o.belts.length > held(c).length || o.regional,
     );
-    bout(c, Math.max(0, index));
+    if (!offers(c).length) {
+      advance(c, 7);
+      continue;
+    }
+    bout(c, index < 0 ? offers(c).length - 1 : index);
   }
   assert.ok(held(c).length >= n);
   verify(c);
@@ -106,7 +110,10 @@ test("all 9 classes, 36 rankings, 15 contenders and evolving NPC records", () =>
   const c = fresh();
   verify(c);
   const sum = () =>
-    c.world.flatMap((g) => g.pool).reduce((n, p) => n + p.w + p.l + p.d, 0);
+    c.world
+      .flatMap((g) => g.pool)
+      .concat(c.archive.filter((p) => p.id < 2000000))
+      .reduce((n, p) => n + p.w + p.l + p.d, 0);
   const n = sum(),
     initial = ranking(c, 0, 1).map((p) => p.id);
   advance(c, 56);
@@ -130,7 +137,7 @@ test("amateur tournament and license, pro cash, regional, all four titles, manda
   assert.equal(c.am.w, 2);
   assert.equal(c.w, c.ko);
   assert.deepEqual(c, reload(c));
-  advance(c, 90);
+  advance(c, 182);
   assert.equal(due(c).length, 4);
   assert.ok(offers(c)[0].mandatory);
   bout(c);
@@ -152,30 +159,45 @@ test("mandatory expires, retired and transferring champions vacate only their ow
   let c = start(2);
   climb(c, 1);
   let org = held(c)[0];
-  advance(c, 118);
+  advance(c, 182);
+  advance(c, 43);
   assert.equal(held(c).length, 0);
   assert.equal(c.world[2].belts[org].owner, -1);
   const g = c.world[0],
     p = g.pool[2];
   p.age = 26;
   c.world[1].pool[2].age = 28;
-  assign(g.belts[0], p.id, c.day);
+  p.readyDay = 0;
+  c.world[1].pool[2].readyDay = 0;
+  transferBelt(c, 0, 0, p.id, "Test");
   assert.ok(changeClass(c, 0, 2));
   assert.equal(g.belts[0].owner, -1);
   assert.equal(c.world[1].pool[2].id, p.id);
-  assign(c.world[1].belts[1], p.id, c.day);
+  transferBelt(c, 1, 1, p.id, "Test");
   replacement(c, 1, p);
   assert.equal(c.world[1].belts[1].owner, -1);
+  const vacantOn = c.day;
   advance(c, 56);
   verify(c);
-  assert.ok(g.belts[0].owner > 0);
+  // A new champion may already have retired again by the time we inspect the belt.
+  const successor = c.historyBook.find(
+    (r) => r.div === 0 && r.org === 0 && r.from > vacantOn,
+  );
+  assert.ok(successor && successor.id > 0 && successor.from <= vacantOn + 56);
+  if (g.belts[0].owner < 0) {
+    assert.ok(successor.to > 0 && successor.reason === "Pensiun");
+    advance(c, 56);
+    assert.ok(g.belts[0].owner > 0);
+    verify(c);
+  }
 });
 test("two-division champion keeps collection, signed card and challenger survive save and skip", () => {
   let c = start();
   climb(c, 4);
-  const day = c.day;
+  const day = c.day,
+    days = changeDays(c, 1);
   assert.ok(transfer(c, 1));
-  assert.equal(c.day, day + 21);
+  assert.equal(c.day, day + days);
   assert.equal(held(c, 0).length, 0);
   assert.equal(c.collection.length, 4);
   climb(c, 1);
@@ -183,7 +205,7 @@ test("two-division champion keeps collection, signed card and challenger survive
   assert.ok(sign(c, 0));
   let next = reload(c);
   assert.deepEqual(card(c, 2), card(next, 2));
-  advance(next, 50);
+  advance(next, 250);
   assert.equal(next.day, next.contract.date);
   assert.ok(settle(next, 1, "KO"));
   verify(next);

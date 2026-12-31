@@ -5,14 +5,14 @@ def season(n):
  return json.loads(subprocess.check_output(['node','--experimental-strip-types','--input-type=module','-e',"""
  import {fresh,sign,settle,advance,license,offers,train} from './src/career.ts'
  import {held} from './src/ranking.ts'
- const c=fresh('Theo Eldrik',2,4)
+ const c=fresh('Theo Eldrik',2,4,0,7272)
  for(let j=0;j<2;j++){sign(c,0);advance(c,14);settle(c,1,'TKO')}
  if("""+str(n)+"""){
   license(c,1)
   for(let j=0;j<13;j++)for(let k=0;k<6;k++){train(c,k);advance(c,2)}
-  for(let i=0;i<20&&held(c).length<3;i++){
+  for(let i=0;i<44&&!(held(c).length===3&&offers(c).some(t=>t.belts.length===4));i++){
    let index=offers(c).findIndex(d=>d.regional||d.belts.length>held(c).length)
-   sign(c,Math.max(0,index));advance(c,50);settle(c,1,'TKO')
+   if(!offers(c).length){advance(c,7);continue}sign(c,index<0?offers(c).length-1:index);advance(c,200);settle(c,1,'TKO')
   }
  }
  console.log(JSON.stringify(c))
@@ -26,7 +26,7 @@ with sync_playwright() as p:
  def hit(k):t.locator('[data-action="'+k+'"]').click(timeout=6000)
  def shot(k):
   t.wait_for_timeout(200)
-  if os.getenv('CAPTURE'):t.screenshot(path='/tmp/v4'+k+'.png')
+  if os.getenv('CAPTURE'):t.screenshot(path='/tmp/v5-'+k+'.png')
   overflow=t.evaluate("""Array.from(document.querySelectorAll('.panes article')).map(el=>Math.round(el.getBoundingClientRect().bottom-document.querySelector('.toast').getBoundingClientRect().top))""")
   print(k,overflow)
   assert not any(v>1 for v in overflow),(k,overflow)
@@ -46,6 +46,12 @@ with sync_playwright() as p:
  assert not state()['contract']
  hit('gym');shot('reign');hit('tab5')
  t.locator('[data-field=move]').select_option('1')
+ if state()['injury']>state()['day']:
+  assert t.locator('[data-action=transfer]').is_disabled()
+  print('Recovery before transfer',state()['day'],state()['injury'])
+  hit('tab0');hit('desk-time');hit('dadvance91');hit('tab5')
+  t.locator('[data-field=move]').select_option('1')
+  assert state()['day']>=state()['injury']
  t.once('dialog',lambda x:x.accept())
  hit('transfer')
  assert state()['div']==1 and all(x['owner']!=0 for x in state()['world'][0]['belts'])

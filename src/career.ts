@@ -1,9 +1,41 @@
+import { effective, limit, changeDays, adjustment } from "./physical.ts";
+import {
+  life,
+  send,
+  report,
+  startBook,
+  transferBelt,
+  form,
+  ownership,
+  YEAR,
+  type Mail,
+} from "./universe.ts";
+import {
+  amateur,
+  competitions,
+  tournamentOpen,
+  enter,
+  eventDay,
+  roundName,
+  resolveRound,
+  amWeek,
+  setTeams,
+} from "./competition.ts";
+import {
+  agencies,
+  commercial,
+  expire,
+  hirePromoter,
+  rivalry,
+  solicit,
+  terms,
+} from "./management.ts";
 import { look, npc, divisions, titles, type Fighter } from "./roster.ts";
 import { type Card } from "./match.ts";
 import {
   world,
   held,
-  assign,
+  challengePool,
   vacate,
   place,
   ranking,
@@ -23,6 +55,8 @@ export type Deal = {
   rounds: number;
   regional: boolean;
   mandatory: boolean;
+  share?: number;
+  partner?: number;
 };
 export function fresh(
   name = "Rookie",
@@ -30,9 +64,12 @@ export function fresh(
   shorts = 1,
   div = 0,
   seed = 7271,
+  nation = "ID",
+  age = 19,
 ) {
-  return {
-    version: 2,
+  const c = {
+    ...life(div, nation, age),
+    version: 3,
     id: 0,
     ...look(div),
     build: 1,
@@ -78,58 +115,121 @@ export function fresh(
     cycle: 0,
     note: "",
     sponsors: 0,
-    amateurs: Array.from({ length: 6 }, (_, n) => {
-      const f = npc(div, n + 6, 7);
-      f.stats = f.stats.map((x, i) => 28 + n * 3 + ((i + n) % 6));
-      f.age = 18 + n;
-      f.rep = n;
-      f.rating = 710 + 10 * n;
-      return f;
-    }),
+    amateurs: Array.from({ length: 30 }, (_, n) => amateur(div, n)),
   };
+  initialize(c);
+  return c;
 }
 export type Career = ReturnType<typeof fresh>;
-export const ready = (c: Career) => !c.pro && c.am.w >= 2 && c.xp >= 100;
+function initialize(c: Career) {
+  setTeams(c);
+  startBook(c);
+  send(
+    c,
+    "Turnamen",
+    "Gym lokal",
+    "Piala Kota",
+    "Semifinal dan final • tanpa purse. Mulai H4.",
+    3,
+    0,
+  );
+}
+export const ready = (c: Career) =>
+  !c.retired && !c.pro && !tournamentOpen(c) && c.am.w >= 2 && c.xp >= 100;
 export const matchDay = (c: Career) => !!c.contract && c.contract.date <= c.day;
 export const stage = (c: Career) =>
-  !c.pro
-    ? "Amatir"
-    : held(c).length === 4
-      ? "Undisputed"
-      : held(c).length > 1
-        ? "Unified"
-        : held(c).length
-          ? "Juara dunia"
-          : c.regional.includes(c.div)
-            ? "Juara regional"
-            : c.w + c.l + c.d
-              ? "Contender"
-              : "Debut pro";
+  c.retired
+    ? "Pensiun"
+    : !c.pro
+      ? "Amatir"
+      : held(c).length === 4
+        ? "Undisputed"
+        : held(c).length > 1
+          ? "Unified"
+          : held(c).length
+            ? "Juara dunia"
+            : c.regionalNow && [0, 1, 2, 3].some((i) => place(c, i))
+              ? "World ranked"
+              : c.regionalNow
+                ? "Juara regional"
+                : c.classWins >= 3
+                  ? "Regional contender"
+                  : "Prospek pro";
 export const rival = (c: Career, id: number) =>
   (c.pro ? c.world[c.div].pool : c.amateurs).find((p) => p.id === id)!;
 export const due = (c: Career) =>
   held(c).filter((i) => c.world[c.div].belts[i].due <= c.day);
 export function advance(c: Career, days: number, rest = true) {
+  if (c.retired) return;
   const to = Math.min(c.day + Math.max(0, days), c.contract?.date ?? Infinity);
   while (c.day < to) {
     c.day++;
-    if (rest) c.energy = Math.min(100, c.energy + 10 + c.stats[5] * 0.13);
+    if (
+      !c.contract &&
+      tournamentOpen(c) &&
+      c.day > c.bracket!.start + c.bracket!.round * 5 + 7
+    ) {
+      c.bracket!.finished = true;
+      c.bracket!.medal = "Lewat jadwal";
+      c.tourney = 0;
+      c.note = "Jadwal turnamen terlewat";
+    }
+    c.adapt = Math.max(0, c.adapt - 1);
+    if (rest)
+      c.energy = Math.min(
+        100,
+        c.energy + 8 + effective(c, c.div, 0, 0)[5] * 0.13,
+      );
     if (c.day % 7 === 0) {
       bills(c);
       week(c);
+      amWeek(c);
+      commercial(c);
     }
-    for (const org of due(c)) {
-      const belt = c.world[c.div].belts[org];
-      if (c.day > belt.due + 28 && !c.contract?.belts.includes(org)) {
-        assign(belt, -1, c.day);
-        c.note = titles[org] + " dilepas • Lewat tenggat";
+    expire(c);
+    for (const i of held(c)) {
+      const belt = c.world[c.div].belts[i];
+      if (c.contract?.belts.includes(i)) continue;
+      if (c.day === belt.due)
+        send(
+          c,
+          "Mandatory",
+          titles[i],
+          "Pertahanan wajib",
+          "Tanda tangan maksimal H" +
+            (belt.due + 42) +
+            " atau sabuk dilepas dan REP turun.",
+          belt.due + 42,
+          i,
+        );
+      if (c.day > belt.due + 42) {
+        transferBelt(c, c.div, i, -1, "Tenggat terlewat");
+        c.rep = limit(c.rep - 7);
+        c.pop = limit(c.pop - 6);
+        c.note = titles[i] + " dilepas • REP −7";
       }
     }
+    if (!c.contract && c.pro && c.day % 14 === 0 && c.day >= c.readyDay)
+      notifyShot(c);
+    if (
+      !c.contract &&
+      days >= 28 &&
+      held(c).some((i) => c.world[c.div].belts[i].due === c.day)
+    )
+      break;
   }
   c.energy = Math.round(c.energy);
 }
 export function train(c: Career, i: number) {
-  if (matchDay(c) || i < 0 || i > 5 || c.energy < 18 || c.stats[i] >= 95)
+  if (
+    c.retired ||
+    c.injury > c.day ||
+    matchDay(c) ||
+    i < 0 ||
+    i > 5 ||
+    c.energy < 18 ||
+    c.stats[i] >= 95
+  )
     return false;
   const specialty = (
     c.coach === 1 ? [1, 3, 4] : c.coach === 2 ? [0, 2, 5] : []
@@ -139,7 +239,17 @@ export function train(c: Career, i: number) {
     (c.gym === 2 || (c.gym === 1 && c.stats[i] < 75) ? 1 : 0) +
     Number(specialty) +
     Number(c.gear > 0 && c.stats[i] < 80);
-  c.stats[i] = Math.min(95, c.stats[i] + delta);
+  c.stats[i] = Math.min(
+    95,
+    c.stats[i] +
+      Math.max(
+        1,
+        delta -
+          Number(c.age >= 30 && i !== 4) -
+          Number(c.stats[i] >= c.potential && i !== 4),
+      ),
+  );
+  c.adapt = Math.max(0, c.adapt - (i === 2 || i === 5 ? 3 : 1));
   c.energy -= 18;
   c.xp += 6;
   if (c.gear) c.gear--;
@@ -151,6 +261,7 @@ export function rest(c: Career) {
 }
 export function hire(c: Career, k: "gym" | "coach", n: number) {
   if (
+    c.retired ||
     matchDay(c) ||
     n < 0 ||
     n > 2 ||
@@ -165,31 +276,60 @@ export function hire(c: Career, k: "gym" | "coach", n: number) {
   c[k] = n;
   return true;
 }
-export function license(c: Career, coach: number) {
+export function license(c: Career, coach: number, agency = 0, counter = false) {
   if (
     !ready(c) ||
     c.contract ||
     coach < 0 ||
     coach > 2 ||
-    !post(c, "Pelatih debut", -wages[coach])
+    !agencies[agency] ||
+    c.cash + terms(c, agency, counter).paid < wages[coach]
   )
     return false;
+  if (!hirePromoter(c, agency, counter)) return false;
+  post(c, "Pelatih debut", -wages[coach]);
   c.pro = true;
   c.coach = coach;
-  c.lastDay = c.day;
+  c.lastDay = c.turned = c.lastIdle = c.day;
+  for (const m of c.mail)
+    if (m.type === "Turnamen" && m.state === "Aktif") m.state = "Ditutup";
   advance(c, 3);
   c.history.unshift("H" + c.day + " • Lisensi profesional");
+  report(c, c.name + " naik ke pro • " + agencies[c.agency].name);
   return true;
 }
 export function transfer(c: Career, d: number) {
-  if (c.contract || !c.pro || d === c.div || d < 0 || d >= 9) return false;
-  const old = c.div;
-  vacate(c, old, 0);
+  if (
+    c.contract ||
+    !c.pro ||
+    c.retired ||
+    d === c.div ||
+    d < 0 ||
+    d >= 9 ||
+    c.injury > c.day
+  )
+    return false;
+  const days = changeDays(c, d),
+    cost = adjustment(c, d);
+  vacate(c, c.div, 0);
   c.div = d;
-  c.rating = Math.min(1020, 870 + c.rep * 2);
-  c.span = Math.max(155, Math.min(211, c.span));
-  advance(c, 14 + 7 * Math.abs(old - d));
-  c.energy = 75;
+  c.regionalNow = false;
+  c.rankWins = c.classWins = c.defended = c.champSince = 0;
+  c.points = 840;
+  c.winRun = 0;
+  c.blocked = 0;
+  c.faced = [];
+  c.lastRival = 0;
+  for (const m of c.mail)
+    if (
+      ["Tantangan", "Gelar", "Mandatory", "Rematch"].includes(m.type) &&
+      m.state === "Aktif"
+    )
+      m.state = "Pindah kelas";
+  c.restedUntil = c.readyDay = c.day + days;
+  advance(c, days);
+  c.adapt = cost;
+  c.energy = 72;
   c.lastDay = c.day;
   c.history.unshift("H" + c.day + " • Pindah ke " + divisions[d]);
   return true;
@@ -209,92 +349,189 @@ function offer(
       : regional
         ? 980
         : 310 + c.rep * 6;
+  const agency = agencies[c.management?.id ?? 0];
+  const pay = Math.round(
+    purse *
+      (1 +
+        c.pop * 0.006 +
+        agency.market * 0.059 +
+        Number(c.agency === 1 && regional) * 0.22),
+  );
   return {
     foe: foe.id,
+    share: c.management?.split ?? 0,
+    partner: c.agency,
     kind,
-    purse,
-    bonus: Math.round(purse * 0.25),
+    purse: pay,
+    bonus: Math.round(pay * 0.25),
     belts,
     regional,
     mandatory,
-    date: c.day + (c.pro ? (belts.length ? 14 : 7) : 3),
+    date: c.pro
+      ? Math.max(
+          c.day + (belts.length ? 56 : regional ? 42 : 28),
+          c.readyDay + 14,
+          c.injury + 14,
+          foe.readyDay + 7,
+          c.day + Math.ceil((100 - c.energy) / 3),
+        )
+      : Math.max(
+          c.day + 3,
+          c.bracket ? c.bracket.start + c.bracket.round * 5 : eventDay(c, 0),
+        ),
     rounds: belts.length ? 6 : 3,
   };
 }
+export const worldReady = (c: Career) =>
+  c.regionalNow &&
+  c.rep >= 30 &&
+  c.rankWins >= 2 &&
+  !c.blocked &&
+  c.day - c.turned >= 364;
+export const unifyReady = (c: Career) =>
+  c.defended > 0 && c.day - c.champSince >= 112 && c.rep >= 42;
+// Facing an established unified champion requires a stronger résumé than one vacant title.
+export function bid(c: Career, n: number) {
+  const extra = Math.max(0, n - 1);
+  const day = c.turned + YEAR + extra * 182,
+    rep = 30 + extra * 10,
+    wins = 2 + extra;
+  return {
+    day,
+    rep,
+    wins,
+    ok: c.day >= day && c.rep >= rep && c.rankWins >= wins,
+  };
+}
+export function gate(c: Career) {
+  if (!worldReady(c) || held(c).length) return "";
+  const stakes = c.world[c.div].belts.flatMap((b, i) => {
+    const rank = place(c, i);
+    return rank && rank <= 5
+      ? [b.owner < 0 ? 1 : ownership(c, c.div, b.owner)]
+      : [];
+  });
+  if (!stakes.length) return "";
+  const n = Math.min(...stakes),
+    req = bid(c, n);
+  return req.ok
+    ? ""
+    : n +
+        " sabuk • H" +
+        req.day +
+        " • REP " +
+        req.rep +
+        " • " +
+        req.wins +
+        " W Top 15";
+}
 export function offers(c: Career): Deal[] {
+  if (c.retired) return [];
   if (c.contract) return [c.contract];
-  if (!c.pro)
-    return [
-      offer(
-        c,
-        c.amateurs[(c.cycle % 3) + c.tourney * 3],
-        c.tourney ? "Final Piala Kota" : "Semifinal Piala Kota",
-      ),
-    ];
+  if (!c.pro) {
+    if (tournamentOpen(c)) {
+      const b = c.bracket!;
+      return [
+        offer(
+          c,
+          rival(c, b.entrants[1]),
+          roundName(b) + " • " + competitions(c)[b.level],
+        ),
+      ];
+    }
+    return [offer(c, c.amateurs[c.cycle % 3], "Semifinal • Piala Kota")];
+  }
   const d = c.div,
     { pool, belts } = c.world[d],
     mine = held(c),
-    must = due(c);
-  const available = pool.filter((p) => !held(c, d, p.id).length);
-  const top = (org: number) =>
-    ranking(c, d, org).find((x) => x.id > 0 && !held(c, d, x.id).length)!;
-  if (must.length)
-    return [
-      offer(
-        c,
-        rival(c, top(must[0]).id),
-        "Mandatory defense",
-        mine,
-        false,
-        true,
-      ),
-    ];
-  const list: Deal[] = [];
-  if (mine.length)
-    list.push(offer(c, rival(c, top(mine[0]).id), "Pertahankan gelar", mine));
-  const ranked = Array.from({ length: 4 }, (_, i) => place(c, i) || 99);
-  if (mine.length || c.regional.includes(d)) {
-    const seen = new Set<number>();
-    for (const [org, belt] of belts.entries()) {
-      if (
-        !belt.owner ||
-        (seen.has(belt.owner) && belt.owner > 0) ||
-        (!mine.length && ranked[org] > 5)
-      )
-        continue;
-      seen.add(belt.owner);
-      const foe = belt.owner < 0 ? rival(c, top(org).id) : rival(c, belt.owner);
-      const stakes = belt.owner < 0 ? [org] : held(c, d, foe.id);
+    must = due(c),
+    list: Deal[] = [];
+  const free = pool.filter((p) => !ownership(c, d, p.id));
+  const top = (i: number) =>
+    challengePool(c, d, i)[0] ??
+    ranking(c, d, i)
+      .map((x) => pool.find((p) => p.id === x.id))
+      .find(
+        (p) =>
+          p &&
+          !p.blocked &&
+          !ownership(c, d, p.id) &&
+          p.readyDay <= c.day + 56 &&
+          p.name !== belts[i].recent,
+      );
+  const ordered = (must.length ? must : mine)
+    .slice()
+    .sort((a, b) => belts[a].due - belts[b].due);
+  const tied = ordered.filter((i) => belts[i].due === belts[ordered[0]].due);
+  const lead = tied.length ? tied[c.defended % tied.length] : -1;
+  if (mine.length) {
+    const f = top(lead);
+    if (f)
       list.push(
         offer(
           c,
-          foe,
+          f,
+          must.length ? "Mandatory defense" : "Pertahankan gelar",
+          mine,
+          false,
+          !!must.length,
+        ),
+      );
+    if (must.length) return list;
+  }
+  const ranks = titles.map((_, i) => place(c, i) || 99);
+  const best = Math.min(...ranks);
+  if (mine.length ? unifyReady(c) : worldReady(c)) {
+    const seen = new Set<number>();
+    for (const [org, b] of belts.entries()) {
+      if (
+        !b.owner ||
+        (b.owner > 0 && seen.has(b.owner)) ||
+        (!mine.length && ranks[org] > 5)
+      )
+        continue;
+      const f = b.owner < 0 ? top(org) : rival(c, b.owner);
+      if (!f || f.blocked || f.readyDay > c.day + 49) continue;
+      if (!mine.length && b.owner > 0 && !bid(c, ownership(c, d, b.owner)).ok)
+        continue;
+      if (b.owner > 0) seen.add(b.owner);
+      list.push(
+        offer(
+          c,
+          f,
           mine.length
             ? "Unifikasi"
-            : belt.owner < 0
+            : b.owner < 0
               ? "Sabuk kosong"
               : "Gelar dunia",
-          [...mine, ...stakes],
+          [...mine, ...(b.owner < 0 ? [org] : held(c, d, b.owner))],
         ),
       );
     }
   }
   if (!mine.length) {
-    if (!c.regional.includes(d) && c.w >= 3 && Math.min(...ranked) <= 15)
-      list.push(
-        offer(
-          c,
-          rival(c, top(ranked.indexOf(Math.min(...ranked))).id),
-          "Gelar regional",
-          [],
-          true,
-        ),
-      );
-    const sorted = available.sort((a, b) => a.rating - b.rating);
-    const target = sorted.findIndex((p) => p.rating >= c.rating);
-    const pos = target < 0 ? Math.max(0, sorted.length - 4) : target;
-    for (const j of [0, 4]) {
-      const f = sorted[Math.min(sorted.length - 1, pos + j + (c.cycle % 3))];
+    const sorted = free.sort((a, b) => a.points - b.points);
+    if (!c.regionalNow && c.classWins >= 3 && best <= 15 && c.rep >= 12) {
+      const f =
+        sorted.filter(
+          (p) => p.points > c.points - 60 && p.id !== c.lastRival,
+        )[0] ?? sorted.at(-1)!;
+      list.push(offer(c, f, "Gelar regional", [], true));
+    }
+    const order = sorted.filter(
+      (p) => p.id !== c.lastRival && p.readyDay <= c.day + 35,
+    );
+    const schedule = order.length > 2 ? order : sorted;
+    const goal = c.points + (c.agency === 4 ? 100 : 20);
+    const pos = schedule.findIndex((p) => p.points >= goal);
+    const index = pos < 0 ? schedule.length - 2 : pos;
+    for (const offset of [
+      0,
+      4,
+      ...(c.agency === 2 || c.pop >= 45 ? [-3] : []),
+    ]) {
+      const f =
+        schedule[limit(index + offset + (c.cycle % 2), 0, schedule.length - 1)];
       if (!list.some((o) => o.foe === f.id))
         list.push(
           offer(
@@ -302,7 +539,7 @@ export function offers(c: Career): Deal[] {
             f,
             !c.w && !c.l && !c.d
               ? "Debut profesional"
-              : j
+              : offset > 0
                 ? "Eliminator"
                 : "Laga pro",
           ),
@@ -311,40 +548,154 @@ export function offers(c: Career): Deal[] {
   }
   return list;
 }
-export function sign(c: Career, i: number) {
-  if (c.contract) return false;
-  const deal = offers(c)[i];
-  if (!deal) return false;
-  c.contract = deal;
+function notifyShot(c: Career) {
+  if (
+    held(c).length ||
+    !worldReady(c) ||
+    c.mail.some((m) => m.type === "Gelar" && m.deadline > c.day - 42)
+  )
+    return;
+  const t = offers(c).find((o) => o.belts.length);
+  if (t)
+    send(
+      c,
+      "Gelar",
+      titles[t.belts[0]],
+      "Perebutan gelar",
+      rival(c, t.foe).name +
+        " • $" +
+        t.purse +
+        ". Bergantung peringkat dan juara saat diterima.",
+      c.day + 28,
+      t.belts[0],
+    );
+}
+function book(c: Career, t: Deal) {
+  c.contract = t;
+  for (const m of c.mail)
+    if (
+      m.state === "Aktif" &&
+      ["Mandatory", "Gelar", "Tantangan", "Rematch"].includes(m.type)
+    ) {
+      m.state = (
+        ["Mandatory", "Gelar"].includes(m.type)
+          ? t.belts.includes(m.ref)
+          : m.ref === t.foe
+      )
+        ? "Diterima"
+        : "Jadwal bentrok";
+    }
   advance(c, 1);
   return true;
 }
+export function sign(c: Career, i: number) {
+  if (c.retired || c.contract) return false;
+  if (!c.pro && !tournamentOpen(c) && !enter(c, 0)) return false;
+  const t = offers(c)[i];
+  if (!t) return false;
+  return book(c, t);
+}
 export function decline(c: Career) {
-  if (c.contract) return false;
+  if (c.retired || c.contract) return false;
+  if (tournamentOpen(c)) {
+    c.bracket!.finished = true;
+    c.bracket!.medal = "Mundur";
+    c.tourney = 0;
+  }
   c.cycle++;
   advance(c, 3);
   return true;
 }
+export function acceptMail(c: Career, m: Mail, counter = false) {
+  if (c.retired || m.state !== "Aktif" || m.deadline < c.day) return false;
+  let ok = false;
+  switch (m.type) {
+    case "Promotor":
+      ok = c.pro
+        ? hirePromoter(c, m.ref, counter)
+        : license(c, 0, m.ref, counter);
+      break;
+    case "Sponsor":
+      c.sponsorEnd = c.day + 182;
+      post(c, "Atlas Sport", 100 + c.pop * 3);
+      ok = true;
+      break;
+    case "Turnamen":
+      ok = enter(c, m.ref);
+      break;
+    case "Mandatory":
+    case "Gelar": {
+      const i = offers(c).findIndex((t) => t.belts.includes(m.ref));
+      ok = i >= 0 && sign(c, i);
+      break;
+    }
+    case "Tantangan":
+    case "Rematch": {
+      const f = c.world[c.div].pool.find((p) => p.id === m.ref);
+      if (
+        f &&
+        c.pro &&
+        !c.contract &&
+        !held(c).length &&
+        !ownership(c, c.div, f.id) &&
+        !f.blocked &&
+        f.readyDay <= c.day + 56
+      )
+        ok = book(c, offer(c, f, m.type));
+      break;
+    }
+    default:
+      ok = true;
+  }
+  if (ok) m.state = "Diterima";
+  return ok;
+}
 export function card(c: Career, difficulty: number): Card {
-  const t = c.contract!;
+  const t = c.contract!,
+    right = rival(c, t.foe);
   return {
     left: c,
-    right: rival(c, t.foe),
+    right,
     arena: t.belts.length ? 2 : c.pro ? 1 : 0,
     rounds: t.rounds,
     difficulty,
     fatigue: 100 - c.energy,
+    effective: [effective(c), effective(right)],
+    amateur: !c.pro,
     title:
       t.belts.map((i) => titles[i]).join(" + ") ||
       (t.regional ? "Regional" : ""),
   };
 }
-export function settle(c: Career, r: number, method: string) {
+type Performance = {
+  landed: number;
+  thrown: number;
+  damage: number;
+  taken: number;
+  downs: number;
+};
+export function settle(
+  c: Career,
+  r: number,
+  method: string,
+  log?: Performance,
+) {
   const t = c.contract;
   if (!t || !matchDay(c)) return "";
   const f = rival(c, t.foe),
     ko = method.endsWith("KO"),
-    old = c.cash;
+    old = c.cash,
+    champ = held(c).length;
+  const flag = !!t.belts.length;
+  const tight = !!log && Math.abs(log.damage - log.taken) < 22;
+  // A tied amateur bout uses clean punches, then damage, then the seeded qualifier.
+  if (!c.pro && !r)
+    r =
+      log && log.damage !== log.taken
+        ? Math.sign(log.damage - log.taken)
+        : c.amPoints + 700 >= f.points
+          ? 1
+          : -1;
   c.xp += r > 0 ? 55 : 25;
   c.history.unshift(
     "H" +
@@ -364,54 +715,151 @@ export function settle(c: Career, r: number, method: string) {
     if (r > 0) {
       c.am.w++;
       if (ko) c.am.ko++;
-      if (c.tourney) c.cups++;
-      c.tourney = 1 - c.tourney;
-    } else if (r < 0) {
-      c.am.l++;
-      c.tourney = 0;
-    } else c.am.d++;
+    } else c.am.l++;
+    result(f, -r, ko, 700 + c.amPoints, c.day);
+    f.points += r > 0 ? -4 : 12;
+    c.rep = limit(c.rep + (r > 0 ? 1 : -1));
+    c.pop = limit(c.pop + (r > 0 ? (ko ? 3 : 2) : 0));
+    resolveRound(c, r);
   } else {
-    const base = c.rating;
+    const base = c.rating,
+      before = c.rep,
+      points = c.points,
+      foreign = f.points;
+    const ranked = titles.some((_, i) =>
+      ranking(c, c.div, i).some((p) => p.id === f.id),
+    );
+    const weak =
+      foreign < points - 135 || (c.faced.slice(-4).includes(f.id) && !flag);
+    const upset = foreign > points + 95;
     result(c, r, ko, f.rating, c.day);
     result(f, -r, ko, base, c.day);
-    c.rating = Math.min(1650, c.rating + (r > 0 ? 44 : r < 0 ? -7 : 3));
-    c.rep = Math.min(100, c.rep + (r > 0 ? 6 : 2));
+    form(c, r, foreign, ko, flag);
+    form(f, -r, points, ko, flag);
+    if (weak && r > 0 && !flag) c.points = Math.min(c.points, points + 7);
+    const good =
+      !!log &&
+      log.landed / Math.max(1, log.thrown) > 0.38 &&
+      log.damage > log.taken;
+    c.poor = log && log.taken > log.damage * 1.5 ? c.poor + 1 : 0;
+    const gain =
+      r > 0
+        ? weak && !flag
+          ? 1
+          : 4 +
+            Number(!!good) +
+            Number(ko) +
+            Number(upset) * 3 +
+            Number(c.winRun >= 3) +
+            Number(flag) * 5 +
+            Number(t.regional) * 3
+        : r < 0
+          ? weak
+            ? -8
+            : tight
+              ? -1
+              : -4
+          : tight
+            ? 1
+            : 0;
+    c.rep = limit(before + gain - Number(c.poor >= 2) * 2);
+    c.pop = limit(
+      c.pop +
+        (r > 0
+          ? (weak && !flag ? 1 : ko ? 8 : 5) + (flag ? 6 : 0)
+          : r < 0
+            ? -2
+            : 1) +
+        (tight ? 2 : 0) +
+        Number(c.agency === 3 && ko && r > 0) * 3,
+    );
+    c.faced.push(f.id);
+    if (c.faced.length > 8) c.faced.shift();
+    c.lastRival = f.id;
+    if (r > 0) {
+      c.classWins++;
+      if (ranked && !weak) c.rankWins++;
+    }
     post(c, "Purse • " + f.name, t.purse);
+    const fee = Math.round((t.purse * (t.share ?? 0)) / 100);
+    if (fee) post(c, "Komisi promotor", -fee);
+    if (c.management) c.management.done++;
     if (r > 0) {
       post(c, "Bonus kemenangan", t.bonus);
       if (t.regional) {
+        c.regionalNow = true;
         if (!c.regional.includes(c.div)) c.regional.push(c.div);
-        c.rating += 65;
+        c.points += 55;
         post(c, "Bonus regional", 250);
       }
-      if (t.belts.length) post(c, "Bonus kejuaraan", 400 * t.belts.length);
+      if (flag) post(c, "Bonus kejuaraan", 400 * t.belts.length);
+      if (ko && t.partner === 3) post(c, "Bonus KO", 175);
     }
-    if (c.rep >= 18) {
-      post(c, "Sponsor laga", 50 + c.rep * 3);
+    if (c.rep >= 18 || c.sponsorEnd >= c.day) {
+      post(
+        c,
+        "Sponsor laga",
+        50 + c.rep * 3 + c.pop + (c.sponsorEnd >= c.day ? 100 : 0),
+      );
       c.sponsors++;
     }
     for (const i of t.belts) {
-      const b = c.world[c.div].belts[i];
-      if (r !== 0) assign(b, r > 0 ? 0 : f.id, c.day);
-      else if (b.owner >= 0) assign(b, b.owner, c.day);
+      const b = c.world[c.div].belts[i],
+        owner = r > 0 ? 0 : r < 0 ? f.id : b.owner;
+      if (owner >= 0)
+        transferBelt(
+          c,
+          c.div,
+          i,
+          owner,
+          method,
+          b.owner === 0 ? f.name : c.name,
+          r === 0 ? "D" : "W",
+        );
       if (r > 0) {
         const label = divisions[c.div] + " · " + titles[i];
         if (!c.collection.includes(label)) c.collection.push(label);
       }
     }
+    if (flag) {
+      if (r < 0) {
+        c.defended = 0;
+        c.champSince = 0;
+      } else if (r > 0 && held(c).length > champ) {
+        c.defended = 0;
+        c.champSince = c.day;
+      } else if (r > 0) c.defended++;
+    }
+    rivalry(c, f.id, f.name, r, tight, flag);
+    if (flag || (upset && r > 0) || c.w + c.l + c.d === 1)
+      report(
+        c,
+        c.name +
+          " " +
+          (r > 0 ? "menang" : r < 0 ? "kalah" : "seri") +
+          " • " +
+          f.name +
+          " • " +
+          method,
+      );
+    c.readyDay = c.day + (flag ? 77 : 42) + (log?.downs ?? 0) * 7;
+    if ((r < 0 && ko) || (log && log.downs >= 2)) c.injury = c.day + 70;
+    c.restedUntil = Math.max(c.injury, c.readyDay);
+    c.lastIdle = c.day;
   }
   remember(f, c.name, -r, method, c.day);
-  if (!c.pro) {
-    if (r < 0) {
-      f.w++;
-      if (ko) f.ko++;
-    } else if (r > 0) f.l++;
-    else f.d++;
-  }
+  f.readyDay = c.day + (c.pro ? (ko && r > 0 ? 84 : 49) : 4);
+  f.condition = c.pro ? 45 : 85;
   const earned = c.cash - old;
   c.cycle++;
   c.contract = null;
-  c.energy = Math.max(0, c.energy - (t.belts.length ? 54 : 38));
+  c.energy = Math.max(
+    0,
+    c.energy - (flag ? 54 : c.pro ? 38 : 22) - (log?.downs ?? 0) * 5,
+  );
   advance(c, 1, false);
+  solicit(c);
+  commercial(c);
+  if (c.pro) notifyShot(c);
   return "+" + (r > 0 ? 55 : 25) + " XP" + (earned ? " · +$" + earned : "");
 }

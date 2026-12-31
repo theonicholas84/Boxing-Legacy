@@ -13,7 +13,7 @@ def field(k,n):
  t.locator('[data-field="'+k+'"]').select_option(str(n),timeout=5000)
 def shot(k):
  t.wait_for_timeout(220)
- if os.getenv('CAPTURE'): t.screenshot(path='/tmp/v4'+k+'.png')
+ if os.getenv('CAPTURE'): t.screenshot(path='/tmp/v5-'+k+'.png')
 def state():
  return json.loads(t.evaluate("localStorage['legacy.career']"))
 hit('new');t.locator('input').fill('Theo');field('div',3);field('stance',1);field('hair',1);field('style',2);shot('create');hit('start');shot('home')

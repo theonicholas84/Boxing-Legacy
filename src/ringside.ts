@@ -40,6 +40,8 @@ export class Ringside {
   clock = 0;
   reaction = 0;
   refX = 240;
+  refPhase = 0;
+  refDt = 1 / 60;
   refY = 123;
   arena = -1;
   sparks = Array.from({ length: 12 }, (_, n) => ({
@@ -200,23 +202,34 @@ export class Ringside {
       if (Math.abs(goal - (240 + q.x)) < 40 && q.y < 20)
         goal = clamp(240 + q.x + (q.x > 0 ? -62 : 62), 125, 355);
     }
-    this.refX += clamp(goal - this.refX, -1.6, 1.6);
-    this.refY += clamp(123 + Math.min(b.a.y, b.b.y) * 0.07 - this.refY, -1, 1);
+    const dxRef = clamp(goal - this.refX, -86 * this.refDt, 86 * this.refDt);
+    this.refX += dxRef;
+    this.refPhase += Math.abs(dxRef) * 0.155;
+    this.refY += clamp(
+      148 + Math.min(b.a.y, b.b.y) * 0.16 - this.refY,
+      -52 * this.refDt,
+      52 * this.refDt,
+    );
     const x = mix(this.refX, center, t),
       y = mix(this.refY, 193 + 0.3 * (b.a.y + b.b.y) - 10, t);
     this.ctx.save();
     this.ctx.translate(x, y);
-    this.ctx.scale(1.18 + t * 0.36, 1.18 + t * 0.36);
+    this.ctx.scale(
+      1.34 + (y - 148) * 0.002 + t * 0.16,
+      1.34 + (y - 148) * 0.002 + t * 0.16,
+    );
     this.ctx.translate(-x, -y);
     this.oval("#354570", x, y, 15, 4);
     for (const s of [-1, 1]) {
-      const foot = x + s * 8 + sin(this.clock * 5) * 2;
+      const foot =
+        x + s * 8 + s * sin(this.refPhase) * Math.min(3, Math.abs(dxRef) * 2);
       this.line(ink, [x + s * 4, y - 21], [foot, y], 6);
       this.line("#37395d", [x + s * 4, y - 20], [foot, y - 3], 3);
       this.box(ink, foot - 4, y - 1, 9, 3);
       const count =
         b.phase === "down" &&
-        (b.fallen.rd >= 3 || (b.clock > 5.68 && b.standing < 0))
+        (b.fallen.rd >= (b.amateur ? 2 : 3) ||
+          (b.clock > 5.68 && b.standing < 0))
           ? 23 + sin(b.clock * 21) * 7
           : b.phase === "down" && s === 1
             ? 22 + sin((b.clock * PI) / 0.3) * 12
@@ -281,29 +294,32 @@ export class Ringside {
     const progress = strike ? p.age / p.prep : 0;
     const extend = strike
       ? p.age < p.prep
-        ? smooth((progress - 0.23) / 0.77)
-        : 1 - smooth((p.age - p.prep - 0.025) / 0.19)
+        ? smooth(
+            (progress - [0.05, 0.16, 0.26, 0.33][p.move]) /
+              [0.95, 0.84, 0.74, 0.67][p.move],
+          )
+        : 1 -
+          smooth((p.age - p.prep - 0.02) / [0.14, 0.18, 0.235, 0.27][p.move])
       : 0;
     const wind = strike ? sin(PI * Math.min(1, progress * 1.55)) : 0;
-    const guard = live && p.state === "guard" ? smooth(p.age / 0.07) : 0;
+    const guard = live ? p.steps.guard : 0;
     const slip =
       live && (p.state === "left" || p.state === "right")
         ? sin(PI * Math.min(1, p.age / 0.42)) * (p.state === "left" ? -1 : 1)
         : 0;
     const fatigue = p.tired ? 1 : 0;
-    const steps =
-      b.phase === "down" && !down && b.clock < 0.85
-        ? 0.6
-        : live
-          ? Math.min(1, Math.hypot(p.vx, p.vy) / 96)
-          : 0;
+    const rig = p.steps,
+      planted = rig.ready && !ceremony;
+    const weight = planted ? rig.weight : 0;
+    const lift = planted ? Math.max(rig.feet[0].z, rig.feet[1].z) : 0;
     const pivot = clamp(p.swivel, -0.6, 0.6);
     const bob =
       sin(this.clock * (p.tired ? 9 : 4.3 + p.style * 0.5) + id) *
         (1 + fatigue * 1.6) +
-      steps * Math.abs(sin(p.gait)) * 3;
+      lift * 0.44;
     const recoil = live ? sin((PI * p.recoil) / 0.175) : 0;
     const tilt =
+      weight * 2.1 +
       slip * 13 +
       pivot * 5 +
       sin(this.clock * 3 + id) * (p.style === 2 ? 2 : 0.8) +
@@ -319,7 +335,8 @@ export class Ringside {
       extend * (p.body ? 6 : 0);
     const lean =
       2 +
-      extend * [7, 11, 7, 6][p.move] +
+      (planted ? rig.sway * 2.4 : 0) +
+      extend * ([7, 11, 7, 6][p.move] + p.momentum * 2) +
       clinch * 7 -
       4 * wind -
       recoil * (p.lowHit ? -3 : 6) -
@@ -335,7 +352,11 @@ export class Ringside {
       this.line(d, A, B, w + 1);
       this.line(k, [A[0] - 1, A[1] - 1], [B[0] - 1, B[1] - 1], w - 3);
     };
-    const hip = pos(extend * 3, tilt * 0.32 + twist * 0.36, 45 - sink * 0.6);
+    const hip = pos(
+      extend * 3 - wind * 2,
+      weight * 2.5 + tilt * 0.32 + twist * 0.36,
+      45 - sink * 0.6,
+    );
     const neck = pos(lean, tilt, 72 - sink);
     const head = pos(
       lean + 4 - recoil * 3,
@@ -384,47 +405,72 @@ export class Ringside {
       this.box(gl, fx, Y - 21, 5, 2);
       return;
     }
-    for (const s of sides) {
-      const lead = s === p.lead,
-        phase = sin(p.gait) * s;
-      const foot = pos(
-        (lead ? 14 : -14) +
-          extend * (lead ? [6, 4, 2, 3][p.move] : [0, 6, 4, 5][p.move]) +
-          pivot * s * 6,
-        s * (12 + size) + (lead ? 0 : twist * 0.55),
-        Math.max(0, phase) * 6 * steps + (lead ? 0 : extend * 3),
-      );
-      foot[0] += p.vx * 0.063 * phase;
-      foot[1] += p.vy * 0.042 * phase;
-      const knee = pos(
-        (lead ? 15 : -6) + 4 + extend * 4,
-        s * 11,
-        22 - sink * 0.23 + Math.max(0, phase) * 3,
-      );
-      if (fall > 0) {
-        const roll = smooth(fall / 0.9);
-        foot[0] = mix(foot[0], X - 40, roll);
-        foot[1] = mix(foot[1], Y - 5 + s * 6, roll);
-        knee[0] = mix(knee[0], X - 24, roll);
-        knee[1] = mix(knee[1], Y - 8 + s * 6, roll);
-      }
-      limb(foot, knee, 9 + size);
-      limb(knee, hip, 14 + size, tr, td);
+    const legs = rig.feet
+      .map((f, i) => {
+        const s = f.side,
+          lead = s === p.lead;
+        const t = planted ? f : rig.anchor({ ...p, angle: a } as Boxer, i);
+        const rear = lead ? 0 : extend * [0.5, 3.2, 2.1, 3.6][p.move];
+        const toe = t.angle + s * rear * 0.11;
+        const z = planted ? f.z : 0;
+        const foot: Point = [X + t.x - p.x, Y + (t.y - p.y) * 0.6 - z];
+        const knee: Point = [
+          mix(hip[0] + s * 4 * -dy, foot[0], 0.52) +
+            dx * (7 + z * 0.75 + sink * 0.12) -
+            dy * s * 3,
+          mix(hip[1], foot[1], 0.53) + dy * 3 - z * 0.6 - rear,
+        ];
+        if (fall > 0) {
+          const roll = smooth(fall / 0.9);
+          foot[0] = mix(foot[0], X - 40, roll);
+          foot[1] = mix(foot[1], Y - 5 + s * 6, roll);
+          knee[0] = mix(knee[0], X - 24, roll);
+          knee[1] = mix(knee[1], Y - 8 + s * 6, roll);
+        }
+        return { knee, foot, toe, s, z, rear, depth: foot[1] + z };
+      })
+      .sort((a, b) => a.depth - b.depth);
+    for (const { foot, z } of legs)
+      this.oval("#303b638c", foot[0], foot[1] + z + 3, 9 - z * 0.42, 3);
+    for (const { knee, foot, toe, s, rear } of legs) {
+      const ankle: Point = [foot[0] - cos(toe) * rear, foot[1] - 5 - rear];
+      const socket: Point = [hip[0] - dy * s * 6, hip[1] + dx * s * 2];
+      const hem: Point = [
+        mix(socket[0], knee[0], 0.69),
+        mix(socket[1], knee[1], 0.69),
+      ];
+      limb(ankle, knee, 8 + size * 0.55);
+      this.oval(dark, ...knee, 5 + size * 0.5, 6);
+      this.oval(skin, knee[0] - 1, knee[1] - 1, 4 + size * 0.5, 4);
+      this.box(light, knee[0] - 3, knee[1] - 3, 4, 2);
+      limb(socket, hem, 14 + size, tr, td);
       this.line(
         tl,
-        [hip[0] + s * 6, hip[1]],
-        [knee[0] + s * 5, knee[1] - 2],
+        [socket[0] + s * 4, socket[1]],
+        [hem[0] + s * 4, hem[1]],
         2,
       );
-      this.line(white, [foot[0], foot[1] - 2], [foot[0], foot[1] - 10], 9);
-      this.line(ink, foot, [foot[0] + dx * 9, foot[1] + dy * 5], 11);
       this.line(
-        td,
-        [foot[0], foot[1] - 2],
-        [foot[0] + dx * 9, foot[1] + dy * 5 - 2],
-        7,
+        white,
+        ankle,
+        [mix(ankle[0], knee[0], 0.38), mix(ankle[1], knee[1], 0.38)],
+        8,
       );
-      this.box(tl, foot[0] - 3, foot[1] - 5, 6, 2);
+      // Heel rolls about the toe during rear-hand torque. Draw a separate sole and tongue.
+      const tip: Point = [foot[0] + cos(toe) * 9, foot[1] + sin(toe) * 4];
+      const heel: Point = [ankle[0] - cos(toe) * 2, foot[1] - rear];
+      this.line(ink, heel, tip, 10);
+      this.line(white, [heel[0], heel[1] + 1], [tip[0], tip[1] + 1], 6);
+      this.line(td, [heel[0], heel[1] - 2], [tip[0], tip[1] - 2], 7);
+      this.oval(ink, ankle[0], ankle[1] - 1, 5, 4);
+      this.box(td, ankle[0] - 4, ankle[1] - 3, 8, 6);
+      this.box(tl, ankle[0] - 4, ankle[1] - 3, 7, 1);
+      if (sin(toe) > -0.45) {
+        const lace = ankle[0] + cos(toe) * 3;
+        this.box(white, lace - 2, ankle[1] - 1, 4, 1);
+        this.box(white, lace - 1 + cos(toe), ankle[1] + 1, 3, 1);
+      }
+      this.box(tl, tip[0] - 2, tip[1] - 4, 4, 1);
     }
     this.box(ink, hip[0] - 15 - size, hip[1] - 10, 31 + 2 * size, 17);
     this.box(td, hip[0] - 15, hip[1] - 8, 31, 14);
@@ -693,6 +739,7 @@ export class Ringside {
     }
   }
   draw(b: Bout, dt: number) {
+    this.refDt = b.freeze ? 0 : Math.min(0.05, dt * 0.001);
     const c = this.ctx;
     if (!b.freeze) this.clock += dt * 0.001 * (b.slow ? 0.62 : 1);
     this.reaction = Math.max(0, this.reaction - dt);

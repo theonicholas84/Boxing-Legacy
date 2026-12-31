@@ -1,3 +1,28 @@
+# V0.5 — Living Boxing World
+
+31 Desember 2026 · Dikembangkan dari Road to Glory V0.4.
+
+## Pertandingan
+
+- Kaki tumpu menyimpan koordinat ring saat kaki lain melangkah. Arah langkah mengikuti stance, momentum, gerak lateral, diagonal dan pivot. Sepatu, tekukan lutut, pinggul, kemiringan badan dan guard merespons fase langkah.
+- Jab, straight, hook dan uppercut memiliki kurva ancang-ancang, kontak dan kembali yang berbeda. Momentum maju atau mundur memodulasi kekuatan hingga 4,8%. Input buffer, perfect dodge, clinch, hit-stop, knockdown dan GET UP! tetap aktif.
+- Wasit melangkah berdasarkan jarak yang ditempuh. Posisi dan skala mengikuti kedalaman arena saat berkeliling dan memisahkan clinch. Pertandingan amatir memakai skor pukulan bersih, damage lebih ringan dan TKO dua knockdown per ronde.
+- Quick Fight tetap memakai pilihan petinju, divisi, stance, ronde, arena dan tingkat AI sendiri.
+
+## Karier dan dunia
+
+- Dua puluh empat negara dengan ikon bendera, usia awal 18–22, federasi, seleksi nasional, tujuh kompetisi amatir dan siklus Olimpiade empat musim. Bagan eliminasi dan medali mengikuti hasil laga.
+- Empat promotor besar dan jalur lokal. Penawaran, negosiasi, fee, masa kontrak, target laga, roster, bonus serta sponsor terhubung ke reputasi, popularitas dan keuangan.
+- Berat alami, proyeksi kelas, persiapan, adaptasi, usia dan fatigue memengaruhi atribut di ring. Atribut dasar tetap terpisah. Pindah kelas melepaskan sabuk dan memulai kembali perebutan ranking.
+- Ranking resmi, rating kemampuan, REP dan POP dipisahkan. Syarat gelar kini mempertimbangkan lawan berkualitas, usia karier pro, pengalaman regional, posisi organisasi serta jumlah sabuk lawan. Penantang yang kalah memerlukan dua kemenangan sebelum kembali menantang. Pertahanan wajib bergilir jika tenggat beberapa sabuk sama.
+- Kalender menggerakkan duel NPC pro dan amatir, pertumbuhan, perpindahan kelas, pergantian juara, pensiun dan debut. Tanggal ulang tahun NPC tersebar sepanjang musim.
+- Inbox, Boxing News, rivalitas, profil, arsip per organisasi dan kelas, hasil pertahanan, P4P dan Hall of Fame terintegrasi dalam enam tab lama. Masa pemulihan ditampilkan saat pindah kelas terkunci.
+- Save format 3 mendukung migrasi format 1 dan 2. Data yang belum tersedia pada versi lama dijelaskan di README. Ukuran berita, surat, riwayat NPC aktif dan transaksi terbaru dibatasi. Masa juara dan pencapaian tetap tersimpan.
+
+## Verifikasi
+
+Prosedur dan hasil build bersih, tes combat, uji browser, simulasi 20 musim serta 27 jalur juara tersedia di PLAYTEST.md. Jalankan `node tools/verify-world.mjs` untuk mengulang perbandingan beberapa dunia dan efek perpindahan kelas.
+
 # V0.4 — Road to Glory
 
 30 Desember 2026 · Dikembangkan dari Fluid Boxing V0.3.

@@ -1,3 +1,4 @@
+import { Steps } from "./steps.ts";
 import { stride, separate, gap } from "./footwork.ts";
 import { rivals, stances } from "./roster.ts";
 import { adapt } from "./ai.ts";
@@ -11,6 +12,8 @@ export const attacks = [
   [0.325, 0.35, 19, 22, 1, 8],
 ];
 export class Boxer {
+  steps = new Steps();
+  momentum = 0;
   x = 0;
   y = 0;
   vx = 0;
@@ -173,7 +176,15 @@ export class Boxer {
     this.counter = this.window > 0;
     this.window = 0;
     this.thrown++;
+    this.momentum = Math.max(
+      -1,
+      Math.min(
+        1,
+        (this.vx * Math.cos(this.angle) + this.vy * Math.sin(this.angle)) / 115,
+      ),
+    );
     this.power =
+      (1 + 0.048 * this.momentum) *
       dmg *
       (this.style === 1 && i >= 2
         ? 1.065
@@ -244,6 +255,7 @@ export class Bout {
   index: number;
   phase = "intro";
   arena = 0;
+  amateur = false;
   rounds = 3;
   style: string;
   pressure = 0.5;
@@ -275,6 +287,8 @@ export class Bout {
     b.y = -a.y;
     a.vx = a.vy = b.vx = b.vy = 0;
     separate(a, b);
+    a.steps.reset(a);
+    b.steps.reset(b);
   }
   get clearance() {
     const d = gap(this.a, this.b);
@@ -316,7 +330,7 @@ export class Bout {
     if (
       this.phase !== "down" ||
       this.fallen !== x ||
-      x.rd >= 3 ||
+      x.rd >= (this.amateur ? 2 : 3) ||
       this.clock < this.nextTap ||
       this.standing >= 0 ||
       this.clock >= 6
@@ -386,6 +400,8 @@ export class Bout {
     const rate = this.slow > 0 ? 0.62 : 1;
     this.slow = Math.max(0, this.slow - dt);
     this.tick(dt * rate);
+    if (this.phase !== "end")
+      for (const f of [this.a, this.b]) f.steps.tick(f, dt * rate);
   }
   queue = -1;
   ttl = 0;
@@ -494,7 +510,7 @@ export class Bout {
         y.set("hit", x.body ? 0.19 : 0.155);
     }
     this.freeze = guard ? 0.018 : x.move >= 2 || x.counter ? 0.053 : 0.028;
-    x.points += dmg + (guard ? 0 : 2);
+    x.points += this.amateur ? (guard ? 0 : 1) : dmg + (guard ? 0 : 2);
     x.damage += Math.min(y.hp, dmg);
     this.vigor = y.hp;
     y.hp = Math.max(0, y.hp - dmg);
@@ -616,7 +632,7 @@ export class Bout {
       }
       const x = this.fallen,
         win = x === a ? -1 : 1;
-      if (x.rd >= 3) {
+      if (x.rd >= (this.amateur ? 2 : 3)) {
         if (this.clock >= 1.15) this.finish("TKO", win);
         return;
       }
@@ -642,7 +658,16 @@ export class Bout {
       ])
         x.score += Math.max(6, 10 - Number(x.points < y.points) - x.rd);
       if (this.round === this.rounds)
-        this.finish("Decision", Math.sign(a.score - b.score));
+        this.finish(
+          "Decision",
+          Math.sign(a.score - b.score) ||
+            (this.amateur
+              ? Math.sign(a.landed - b.landed) ||
+                Math.sign(a.damage - b.damage) ||
+                Math.sign(a.hp - b.hp) ||
+                1
+              : 0),
+        );
       else {
         this.phase = "break";
         this.clock = 0;

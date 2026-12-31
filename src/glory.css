@@ -563,3 +563,241 @@ section[data-phase="end"] .pause {
 .configure select[data-field="div"] {
   font-size: 21px;
 }
+/* Living Boxing World */
+.hub .ribbon {
+  gap: 12px;
+}
+.ribbon > h3 {
+  font-size: 31px;
+}
+.hub .ribbon > i {
+  font-size: 9px;
+  white-space: nowrap;
+}
+.ribbon > b {
+  font-size: 25px;
+  white-space: nowrap;
+  padding-inline: 9px;
+}
+.desklinks {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+  justify-content: center;
+}
+.hub .ribbon button {
+  white-space: nowrap;
+  font-size: 21px;
+  padding: 9px 9px 4px;
+}
+.hub .ribbon .desklinks button:not(.hot) {
+  color: #75e1dc;
+  border-color: #385268;
+  background: #111629;
+}
+.hub .ribbon .desklinks button:hover {
+  border-color: var(--warm);
+}
+.hub .ribbon .desklinks button:first-child {
+  color: #ffcf62;
+}
+.hub .ribbon .desklinks button.hot {
+  color: #161127;
+}
+.flag {
+  display: inline-block;
+  width: 25px;
+  height: 17px;
+  vertical-align: baseline;
+  box-shadow: 0 0 0 1px #100e22;
+  margin-right: 7px;
+}
+.hub .bio h2 {
+  font-size: 32px;
+}
+.hub .homegrid .mini {
+  font-size: 20px;
+}
+.hub .next h3 {
+  font-size: 32px;
+}
+.hub .next p {
+  font-size: 23px;
+}
+.hub .deal h3 {
+  font-size: 29px;
+  line-height: 1;
+}
+.hub .deal p {
+  font-size: 23px;
+}
+.hub .rankgrid .pager {
+  margin: 6px 0;
+}
+.formgrid {
+  grid-template-rows: repeat(6, 1fr);
+  gap: 5px 12px;
+  padding-block: 9px 14px;
+}
+.formgrid small {
+  display: block;
+  margin-bottom: 4px;
+}
+.maker .formgrid select,
+.maker .formgrid input {
+  height: 38px;
+  font-size: 22px;
+}
+.hub .extra article {
+  padding: 15px 20px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #292340, #101025 78%);
+}
+.hub .extra article + article {
+  border-top-color: #43d2cf;
+}
+.extra article > i {
+  font-size: 10px;
+  color: var(--warm);
+  display: block;
+  margin: 7px 0 11px;
+  line-height: 1.45;
+}
+.hub .extra h3 {
+  font-size: 31px;
+  line-height: 1;
+  margin: 11px 0;
+  color: #ffce67;
+}
+.hub .extra p {
+  font-size: 22px;
+  line-height: 1.1;
+  margin: 12px 0;
+}
+.hub .extra article > button,
+.hub .extra .duo button {
+  font-size: 22px;
+  padding: 8px 11px 4px;
+  margin: 9px 8px 3px 0;
+}
+.entry {
+  font-size: 22px;
+  line-height: 1.08;
+  border-bottom: 1px solid #413b57;
+  padding: 7px 0;
+  color: var(--paper);
+}
+.entry b {
+  float: right;
+  color: var(--frost);
+}
+.extra small {
+  display: block;
+  font-size: 9px;
+  line-height: 1.55;
+  margin: 12px 0;
+}
+.extra .entries button {
+  display: block;
+  text-align: left;
+  font-size: 22px;
+  width: 100%;
+  padding: 7px 10px 3px;
+  box-shadow: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 4px 0;
+  height: 39px;
+}
+.extra .entries button.hot {
+  border-left: 6px solid #fff5cc;
+  background: linear-gradient(105deg, #ffd25b, #ffa935);
+}
+.dpager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+.hub .dpager button {
+  padding: 3px 14px 0;
+}
+.dpager i {
+  font-size: 10px;
+}
+.extra .entries .entry {
+  font-size: 20px;
+  line-height: 1.04;
+  padding: 6px 0;
+}
+.hub .extra .filter {
+  margin-bottom: 5px;
+}
+.hub .extra .filter select {
+  height: 36px;
+  font-size: 22px;
+}
+.hub .compact {
+  gap: 8px;
+}
+.hub .compact button {
+  font-size: 20px;
+  padding-inline: 7px;
+}
+.hub .compact i {
+  font-size: 8px;
+}
+.hub .drills5 .stat {
+  grid-template-columns: 100px 1fr 76px;
+}
+.extra .entries button {
+  height: 37px;
+}
+.extra .entries .entry {
+  line-height: 1.05;
+}
+.hub .extra h3 {
+  font-size: 29px;
+}
+.hub .extra .entry {
+  padding-block: 6px;
+}
+.hub .compact button {
+  font-size: 19px;
+  padding-inline: 6px;
+}
+.hub .compact > h3 {
+  font-size: 27px;
+}
+.hub .compact > b {
+  font-size: 23px;
+}
+.hub .ribbon > i {
+  letter-spacing: 0;
+}
+.hub .ribbon .desklinks {
+  min-width: 0;
+}
+.hub article .entry {
+  font-size: 21px;
+}
+.hub .entry > .flag {
+  margin-right: 9px;
+}
+.hub .bio h2 {
+  font-size: 30px;
+}
+.hub .extra .entries .entry {
+  line-height: 1.02;
+  padding-block: 5px;
+}
+.hub .extra .entries button {
+  font-size: 21px;
+}
+.hub .extra .entries button:only-child {
+  text-overflow: ellipsis;
+}
+.pause button svg {
+  vertical-align: middle;
+}

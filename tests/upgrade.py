@@ -15,7 +15,7 @@ with sync_playwright() as p:
  t.locator('[data-opt=difficulty]').select_option('2')
  click('home');click('gym');click('tab2')
  a=t.evaluate('JSON.parse(localStorage["legacy.career"])')
- assert a['version']==2 and a['stance']=='Orthodox' and a['pro']
+ assert a['version']==3 and a['stance']=='Orthodox' and a['pro']
  for k in ['w','l','d','xp','ko','day','energy','cash','name','shorts','glove']:assert a[k]==save[k],k
  assert a['stats']==save['stats']+[45,45]
  click('sign');click('skip');click('bout');click('fast');t.wait_for_timeout(500)

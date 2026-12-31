@@ -13,6 +13,8 @@ export type Card = {
   rounds: number;
   difficulty: number;
   fatigue: number;
+  amateur?: boolean;
+  effective?: number[][];
   title: string;
 };
 export function makeBout(card: Card) {
@@ -22,7 +24,7 @@ export function makeBout(card: Card) {
     Math.max(0, Math.floor((right.stats[4] - 35) / 10)),
   );
   const b = new Bout(
-    adjusted(left.stats, left.div, left.build, fatigue),
+    card.effective?.[0] ?? adjusted(left.stats, left.div, left.build, fatigue),
     skill,
     difficulty,
     left.stance,
@@ -38,6 +40,8 @@ export function makeBout(card: Card) {
           : rounds === 8
             ? 0.53
             : 0.46;
+  b.amateur = !!card.amateur;
+  if (b.amateur) b.damageScale = 0.6;
   b.rounds = rounds;
   b.arena = arena;
   b.title = title;
@@ -46,11 +50,14 @@ export function makeBout(card: Card) {
   ];
   b.pressure = right.tendency;
   b.b.lead = right.stance === "Southpaw" ? 1 : -1;
-  b.b.stats = adjusted(right.stats, right.div, right.build);
+  b.b.stats =
+    card.effective?.[1] ?? adjusted(right.stats, right.div, right.build);
   b.a.style = left.style;
   b.b.style = right.style;
   b.a.look = left;
   b.b.look = right;
+  b.a.steps.reset(b.a);
+  b.b.steps.reset(b.b);
   b.a.sp = Math.max(55, 100 - fatigue * 0.52);
   b.a.hp = Math.max(78, 100 - Math.max(0, fatigue - 50) * 0.4);
   return b;

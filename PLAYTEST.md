@@ -1,68 +1,97 @@
-# PLAYTEST • BOXING LEGACY V0.4
+# Hasil uji V0.5 — Living Boxing World
 
-30 Desember 2026 · Node 24.24.0 · npm 11.21.3 · Vite 6.4.6 · Chromium headless dengan Playwright Python.
+31 Desember 2026 · Node.js 24.24.0, npm 11.21.3, Vite 6.4.6, Chromium headless dan Playwright. Pengujian memakai source dan build produksi lokal. Pengujian sentuh memakai emulasi Chromium. Belum ada pengukuran perangkat Android atau iOS fisik, Safari, instalasi dari toko aplikasi atau deployment akun Vercel.
 
-## Ringkasan
+## Build dan regresi
 
-Instalasi bersih lewat `npm ci`, pemeriksaan TypeScript, produksi Vite dan generasi service worker selesai. `npm test` mencatat 31 lulus, 0 gagal. Angka ini mencakup 30 tes mekanika dan karier serta satu berkas simulasi keseimbangan. Build di `dist` berasal dari salinan proyek yang dipasang ulang dengan lockfile. Vite memberi peringatan ukuran satu bundel utama yang mencakup Phaser, sekitar 1,55 MB atau 370 kB gzip. Pengujian menggunakan server lokal. Proyek belum dipublikasikan ke Vercel.
+- Instalasi dengan `npm ci` di folder terpisah berhasil. `npm run build` menyelesaikan TypeScript, Vite dan pembuatan service worker. Berkas JS utama 1.598,78 kB atau 388,56 kB gzip. Vite memperingatkan ukuran chunk di atas 500 kB karena engine dan game berada di bundle utama.
+- `npm test` melaporkan **43 lulus, 0 gagal dan 0 dilewati**. Satu entri adalah rangkaian balance yang menjalankan 216 duel. Tes lain mencakup timing, arah, stamina, AI, clinch, scoring, KO/TKO, transaksi, promotor, perpindahan kelas, bracket, reputasi, downtime, ranking dan migrasi.
+- Untuk masing-masing stance, pengujian kaki menelusuri 1.200 langkah simulasi pada 120 Hz. Saat satu kaki berayun, koordinat kaki tumpu harus identik dengan langkah sebelumnya. Jarak pusat kaki minimal 14,99 satuan. Serangan langsung mengubah status saat input diterima. Ini menguji simulasi dan tidak mengukur latensi perangkat dari tombol ke piksel.
+- Bot dengan atribut dasar 45 melawan enam petinju referensi orisinal sebanyak 12 kali per tingkat AI dan lawan. Bot memenangkan 72 dari 72 laga Santai, 64 dari 72 Normal dan 35 dari 72 Pro. Ini satu strategi bot dengan seed tetap. Angka ini belum menggambarkan tingkat kemenangan pemain manusia.
 
-## Duel lewat browser
+## Uji dunia dan karier
 
-Pengujian menjalankan game dengan waktu berjalan dan input browser otomatis. Tidak ada pemanggilan fungsi internal untuk memberi damage, mengubah timer atau memaksa hasil dalam duel browser. Demi menguji bagian akhir karier, skrip season membuat situasi prakondisi melalui fungsi kalender dan penyelesaian laga, kemudian memasukkan save sebelum membuka permainan.
+`tests/living.mjs` memajukan kalender 10 musim, menyimpan, memuat ulang dan memajukan kedua salinan hingga musim ke-20 selesai. Seluruh data akhirnya sama. Pada H7281 untuk seed 7271, JSON berukuran 372.518 byte. Kesetaraan hasil menang/kalah, jumlah laga, ID unik lintas generasi, saldo, 36 rantai pemegang sabuk dan 15 penantang unik per ranking diperiksa. Masa jabatan tidak tumpang tindih. Sabuk kosong boleh tidak memiliki pemegang aktif.
 
-| Skenario | Hasil sampel |
-| --- | --- |
-| Quick Fight Heavyweight, Crown Stadium, Santai, 1 ronde | Enzo Vidal mengalahkan Tyson Moss lewat TKO. 19 dari 24 pukulan pemain masuk. Objek save karier sebelum dan sesudah laga sama, termasuk kontrak yang belum selesai. |
-| Piala Kota, Super Welterweight | Theo mengalahkan Pavel Malik lewat TKO. 5 perfect dodge, 9 counter, 1 kali jatuh. Rekor amatir bertambah dan rekor pro tetap 0-0-0. |
-| Unifikasi dari save uji dengan tiga sabuk | Theo Eldrik mengalahkan Ivan Hart lewat TKO, memperoleh 55 XP dan $6.570 termasuk bonus serta sponsor. Hub menunjukkan Undisputed. Pindah ke Super Lightweight mengosongkan kepemilikan pemain di Lightweight. |
-| Kontrol | Keyboard, joystick bersamaan dengan guard, slip, perubahan sasaran, pause, clinch, pemisahan wasit, GET UP! menggunakan Enter dan sentuhan bergantian, skip, serta kembali ke menu berjalan. |
-| Migrasi | Save contoh format 1 berisi tiga kemenangan dibaca sebagai karier pro. Empat atribut lama, rekor, XP, energi, uang dan kostum bertahan. Kontrak masih aktif setelah keluar dari pertandingan lewat pause. |
-| PWA | Menunggu service worker siap, mematikan jaringan konteks browser, memuat ulang, membuka karier, menyelesaikan Quick Fight dan melanjutkan ke laga amatir berhasil. |
+`node tools/verify-world.mjs` memeriksa lima dunia terpisah selama 7.280 hari per dunia. Angka duel hanya mencakup hasil setelah kalender dimulai. Masa juara mencakup 36 pemegang awal. Pensiun mencakup atlet amatir dan pro. Debut adalah pengganti dari roster pro.
 
-![Seremoni laga unifikasi dari browser](docs/ceremony.png)
-
-Desktop diuji pada 1280×720. Konteks sentuh Chromium memakai 960×540, 844×390 dan 740×360. Satu sampel singkat ketika memainkan laga tingkat Pro di 844×390 mencatat sekitar 59,2 callback requestAnimationFrame per detik. Pengukuran ini tidak menjamin FPS di HP fisik. Pengujian belum mencakup perangkat Android atau iPhone fisik, Safari, proses instalasi PWA dari toko aplikasi, penilaian audio oleh pendengar, atau uji oleh pemain manusia.
-
-## Simulasi dan evaluasi
-
-- Mekanika yang diuji mencakup timing satu benturan, jarak dan arah pukulan, guard break, stamina, dodge dan pengembalian biaya tepat sekali, hit-stop, input buffer, serangan badan, combo, stance, tabrakan, clinch, bangkit, KO, TKO, keputusan juri, pergantian ronde dan pertandingan 12 ronde.
-- Pada pengujian awal terdapat sudut vertikal ketika jarak minimum antartubuh menghalangi clinch. Tombol dan mesin kini memeriksa ambang dinamis yang sama. Uji 32 arah lulus.
-- Uji kalender mencakup dua kemenangan amatir, lisensi, kontrak, penghasilan, biaya, subsidi, regional, empat sabuk pada masing-masing dari sembilan kelas, mandatory, seri, kalah, batas waktu, pensiun, perpindahan kelas, koleksi dan pemuatan ulang. Tes jalur karier memakai hasil laga terkontrol agar semua cabang dapat diperiksa.
-- Simulasi beberapa musim membandingkan dunia asli dan hasil reload dari seed sama. Pemeriksaan meliputi keunikan 198 ID pro, 36 posisi gelar, 15 peringkat unik per daftar, pemilik yang valid, pengecualian juara dari daftar organisasinya dan saldo transaksi.
-- Uji AI memeriksa bahwa pola baru dicatat setelah serangan terlihat. AI membaca keadaan duel, tanpa akses ke antrean perintah pemain.
-
-### Balancing sintetis
-
-`tests/balance.mjs` menjalankan 216 laga tiga ronde dengan seed 35791. Bot pemain memakai atribut dasar 45, mendekat, menyerang dengan straight atau hook, merespons sebagian persiapan pukulan dengan slip dan mencoba bangkit. Setiap kolom menunjukkan kemenangan bot pemain dari 12 laga melawan NPC tersebut.
-
-| AI | Raka | Jiro | Bruno | Luca | Ari | Dante | Total |
+| Seed | Duel pro | Duel amatir | Masa juara | Pensiun | Debut | Hall of Fame | Lowong saat akhir |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Santai | 12 | 12 | 12 | 12 | 12 | 12 | 72/72 |
-| Normal | 12 | 12 | 12 | 8 | 12 | 6 | 62/72 |
-| Pro | 12 | 4 | 8 | 2 | 4 | 0 | 30/72 |
+| 7271 | 10.055 | 520 | 670 | 309 | 209 | 91 | 5 |
+| 99 | 10.050 | 520 | 665 | 309 | 209 | 87 | 0 |
+| 51 | 9.997 | 520 | 669 | 309 | 209 | 81 | 3 |
+| 248 | 10.086 | 520 | 704 | 309 | 209 | 99 | 0 |
+| 600 | 10.020 | 520 | 660 | 309 | 209 | 78 | 2 |
 
-Pola bot ini efektif di Santai dan Normal. Pada Pro, Luca yang menjaga jarak dan Dante yang menunggu celah lebih sering menghukumnya. Hasil ini khusus untuk strategi bot tersebut. Sampel pemain manusia masih diperlukan untuk mengukur kesulitan dan kenyamanan yang dirasakan. Hasil browser dapat berbeda karena keputusan AI di game berjalan memakai variasi acak.
+Kecepatan regenerasi serupa karena umur awal, minggu ulang tahun dan batas pensiun berasal dari data roster. Jadwal, hasil dan pemegang gelar dipengaruhi seed. Salah satu kasus uji menemukan juara baru yang pensiun dua minggu setelah menang. Pengecekan sekarang menelusuri arsip juara pertama dan pengisian ulang setelah pensiun tersebut.
 
-## Menjalankan ulang
+### Jalur empat sabuk
 
-Dari root proyek dengan Node.js 24, jalankan perintah berikut satu per satu.
+Tiga seed untuk sembilan kelas menghasilkan 27 perjalanan. Skrip menetapkan semua laga pemain sebagai kemenangan angka untuk mengisolasi pengaruh jadwal dan kelayakan. Duel antar-NPC tetap disimulasikan. Semua jalur mencapai undisputed.
+
+| Indikator | Tercepat | Median | Terlama |
+| --- | ---: | ---: | ---: |
+| Hari gelar dunia pertama | 434 | 435 | 602 |
+| Hari gelar keempat | 707 | 1.092 | 1.421 |
+| Jumlah kemenangan pro | 11 | 16 | 20 |
+
+Contoh Lightweight seed 7271 di `node tools/path.mjs` menghasilkan regional H265, gelar dunia H434 dan unifikasi pada H707, H980, H1253. Angka tersebut memakai tanggal pertandingan di kalender. Penantang yang kalah keluar dari lima besar dan perlu dua kemenangan serta ranking yang memenuhi syarat. Tes juga mencakup jadwal wajib bergilir, pencopotan sabuk, juara beberapa kelas, hasil seri, penantang juara unified, rotasi setelah kekalahan dan komisi saat kontrak berakhir.
+
+### Berat dan adaptasi
+
+Petinju atletis dengan berat alami 72 kg dan semua atribut dasar 45 berpindah dari Middleweight ke Super Middleweight, turun ke Super Welterweight lalu kembali ke Middleweight. Di setiap kelas kalender maju 100 hari setelah persiapan agar pemulihan dan adaptasi selesai.
+
+| Berat laga | Strength | Speed | Stamina | Defense | Technique | Recovery |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 72 kg awal | 45 | 45 | 45 | 45 | 45 | 45 |
+| 76 kg | 49 | 41 | 44 | 45 | 45 | 44 |
+| 69 kg | 41 | 48 | 44 | 44 | 45 | 44 |
+| 72 kg kembali | 45 | 45 | 45 | 45 | 45 | 45 |
+
+Tes mengulang perpindahan bolak-balik, memastikan atribut dasar tetap dan posisi ranking tidak terbawa. Latihan fisik mempercepat adaptasi. Pada usia 39 tahun kecepatan menurun dan Technique tetap dapat dilatih.
+
+### Amatir, keuangan dan save
+
+- Ketujuh bagan diselesaikan melalui API internal dengan 20 kemenangan amatir, tujuh emas, nol kemenangan pro dan tanpa purse amatir. Skenario kalah di semifinal dan final menguji perunggu dan perak. Tes kualifikasi memeriksa tim nasional, jadwal Olimpiade dan seleksi negara.
+- Bonus penandatanganan masuk sebelum biaya pelatih sehingga pemain tanpa saldo bisa debut. Komisi, bonus, sponsor, biaya, subsidi gym, saldo berjalan dan saldo kumulatif diperiksa. Tes mencakup tantangan yang diterima, penolakan yang dikecualikan, dua surat layak yang kedaluwarsa, serta jeda pemulihan dan penalti idle.
+- Fixture format 2 berasal dari source V0.4 dengan juara Southpaw empat sabuk dan kontrak aktif. Migrasi mempertahankan rekor, sabuk, kontrak dan saldo. Setelah laga dan pensiun, karakter masuk Hall of Fame serta dapat dimuat ulang. Pemeriksaan tambahan dengan source V0.4 mencakup karier baru, semifinal terjadwal, kemenangan semifinal dan final terjadwal. Keempatnya mencapai lisensi dengan rekor amatir 2-0-0 dan pro 0-0-0.
+
+## Playtest browser
+
+Pertandingan berjalan real-time dengan input keyboard dan sentuh otomatis. Skenario panjang seperti unifikasi memakai save yang disiapkan melalui fungsi karier sebelum pertandingan. Hasil duel di browser ditentukan oleh combat engine.
+
+- `tests/play.py` membuat karier, melatih atribut, menandatangani laga, memuat ulang secara offline, lalu memainkan Quick Fight. Enzo Vidal mengalahkan Tyson Moss lewat TKO ronde pertama dengan 19 dari 20 pukulan masuk. Seluruh data karier sebelum dan sesudah Quick Fight identik. Laga amatir berikutnya berakhir TKO dua knockdown, dengan tambahan 55 XP tanpa purse.
+- `tests/ring.py` menguji penyimpanan stance, joystick dan block bersamaan, dodge, footwork, clinch, cooldown dan GET UP! memakai kombinasi Enter dan ketukan layar. Salah satu uji berhasil bangkit dengan 13 input.
+- `tests/season.py` menguji lisensi, pemilihan pelatih, kontrak empat sabuk, reload, duel, autosave dan perpindahan kelas. Pada satu laga, Theo Eldrik menang TKO atas Rio Adi di ronde pertama, dengan dua perfect dodge dan dua kali jatuh. Cedera mengunci pindah kelas sampai pulih. Uji ulang unifikasi menghasilkan TKO ronde pertama dengan lima perfect dodge, tambahan $9.764 dan 55 XP, lalu perpindahan kelas berhasil.
+- `tests/world.py` memeriksa panel karier pada 844 × 390, negara Jepang dan usia awal 22, bagan, kalender, arsip 20 tahun, promotor, negosiasi, transfer, migrasi V0.4 dan pensiun. Jumlah berita per halaman diturunkan menjadi empat setelah pengukuran menemukan panel terlalu tinggi empat piksel.
+- `tests/upgrade.py` memeriksa migrasi format 1, opsi AI Pro, pergantian target, pause dan kontrak saat kembali ke hub. Sampel callback requestAnimationFrame mencapai 59,7 per detik dalam satu pengujian. FPS aktual bergantung pada perangkat.
+- `tests/offline.py` membandingkan 12 berkas dari launcher dengan isi dist, memuat ulang halaman secara offline dan memainkan Quick Fight. Pada data uji kemenangan dengan dua knockdown yang dialami pemain, perpindahan dikunci pada H42 sampai H111. Setelah lompatan 91 hari dan persiapan 34 hari, kelas berubah pada H167.
+- Ukuran viewport yang dipakai mencakup 1280 × 720, 960 × 540, 844 × 390 dan 740 × 360. Skenario duel dapat menghasilkan lawan, durasi, jumlah input atau hasil berbeda saat diulang.
+
+## Mengulang uji
+
+Dari root proyek dengan Node 24, jalankan perintah berikut.
 
 ```sh
 npm ci
-npm test
 npm run build
+npm test
+node tools/path.mjs
+node tools/verify-world.mjs
 node play.mjs
 ```
 
-Biarkan server aktif. Buka terminal kedua di folder yang sama. Pengujian opsional ini membutuhkan Python 3 dan Playwright.
+Biarkan launcher aktif. Jalankan uji browser di terminal kedua dari direktori proyek. Python dan Playwright hanya diperlukan untuk uji ini dan regenerasi aset tertentu.
 
 ```sh
 python -m pip install playwright
 python -m playwright install chromium
-python tests/upgrade.py
-python tests/ring.py
 python tests/play.py
+python tests/ring.py
 python tests/season.py
+python tests/world.py
+python tests/upgrade.py
+python tests/offline.py
 ```
 
-Setiap skrip memakai konteks browser baru. Variabel CHROME dapat diisi path executable Chromium. URL dapat dipakai untuk mengganti alamat launcher. Tes full match membutuhkan waktu nyata. Untuk merekam screenshot di lingkungan Linux, gunakan CAPTURE=1. Berkas pengujian disimpan di bawah /tmp.
+Setel variabel CHROME jika ingin memakai executable Chromium sendiri. URL default adalah http://127.0.0.1:4182. Opsi CAPTURE=1 menulis tangkapan uji ke /tmp pada Linux. Jalankan satu per satu agar proses lain tidak mengganggu waktu input.

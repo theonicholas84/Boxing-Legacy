@@ -29,6 +29,6 @@ createServer(async (req, res) => {
   }
 }).listen(4182, "127.0.0.1", () =>
   console.log(
-    "BOXING LEGACY V0.4 — Road to Glory • http://127.0.0.1:4182  • Ctrl+C untuk keluar",
+    "BOXING LEGACY V0.5 — Living Boxing World • http://127.0.0.1:4182  • Ctrl+C untuk keluar",
   ),
 );

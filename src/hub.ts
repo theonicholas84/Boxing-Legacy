@@ -1,3 +1,10 @@
+import { Desk } from "./desk";
+import { flag, codes, country } from "./nations";
+import { effective, changeDays } from "./physical";
+import { date } from "./universe";
+import { tournamentOpen, competitions, roundName } from "./competition";
+import { worldReady, unifyReady, gate } from "./career";
+import { challengePool } from "./ranking";
 import { button as btn, portrait, pick, tale } from "./lobby";
 import {
   type Career,
@@ -40,7 +47,7 @@ export function belt(i: number) {
   return `<span class="medal" style="--strap:${["#7a2750", "#138475", "#b83030", "#2857ae"][i]}"><strong>${titles[i]}</strong></span>`;
 }
 const dollars = (v: number) => "$" + v.toLocaleString("en-US");
-const time = (c: Career) => "HARI " + c.day + " / MG " + Math.ceil(c.day / 7);
+const time = (c: Career) => date(c.day);
 const color = ["Merah", "Biru", "Toska", "Emas", "Ungu", "Putih"];
 const hair = [
   "Cepak",
@@ -57,6 +64,7 @@ export function creator() {
   return `<div class="showdown"><div class="topline">${btn("home", "‹ Menu")}<h2>NEW <b>CAREER</b></h2><i>AMATEUR</i></div>
  <div class="maker"><div class="weigh left"><i>Gaya bertarung</i>${portrait("draft")}<div id="draftline"></div>${pick("style", styles, 3)}</div>
  <div class="formgrid">${opt("Nama", '<input type="text" maxlength="13" value="Rookie">')}${opt("Divisi", pick("div", divisions, 0))}
+ ${opt("Negara", pick("nation", codes.map(country), 0))}${opt("Usia", pick("age", ["18", "19", "20", "21", "22"], 1))}
  ${opt("Tubuh", pick("build", ["Ramping", "Atletis", "Kekar"], 1))}${opt("Stance", pick("stance", ["Orthodox", "Southpaw"], 0))}
  ${opt("Rambut", pick("hair", hair, 0))}${opt("Kulit", pick("skin", skin, 0))}
  ${opt("Sarung", pick("glove", color, 0))}${opt("Celana", pick("shorts", color, 1))}
@@ -69,11 +77,11 @@ export function creator() {
    ),
  )}${btn("start", "Masuk gym »", true)}</div></div></div>`;
 }
-function stats(p: { stats: number[] }) {
+function stats(p: { stats: number[] }, ring?: number[]) {
   return names
     .map(
       (s, i) =>
-        `<div class="stat"><span>${s}</span><div><div style="width:${p.stats[i]}%"></div></div><b>${p.stats[i]}</b></div>`,
+        `<div class="stat"><span>${s}</span><div><div style="width:${p.stats[i]}%"></div></div><b>${ring ? p.stats[i] + " › " + ring[i] : p.stats[i]}</b></div>`,
     )
     .join("");
 }
@@ -82,22 +90,37 @@ function agenda(c: Career) {
     return matchDay(c)
       ? "Saatnya naik ring"
       : "Laga dalam " + (c.contract.date - c.day) + " hari";
+  if (c.retired) return "Karier selesai";
+  if (c.injury > c.day) return "Cedera • pulih H" + c.injury;
   if (!c.pro)
     return ready(c)
-      ? "Ambil lisensi profesional"
-      : "Lisensi • 2 menang + 100 XP";
+      ? "Lisensi pro tersedia"
+      : tournamentOpen(c)
+        ? roundName(c.bracket!)
+        : "Lisensi • 2 menang + 100 XP";
   if (due(c).length)
     return (
-      "Wajib tanda tangan ≤ H" +
-      Math.min(...due(c).map((i) => c.world[c.div].belts[i].due + 28))
+      "Mandatory ≤ H" +
+      Math.min(...due(c).map((i) => c.world[c.div].belts[i].due + 42))
     );
-  if (held(c).length)
-    return (
-      "Defense wajib • H" +
-      Math.min(...held(c).map((i) => c.world[c.div].belts[i].due))
-    );
-  if (c.regional.includes(c.div)) return "Kejar 5 besar untuk gelar dunia";
-  return "Regional • 3 menang + top 15";
+  if (held(c).length) {
+    if (held(c).length === 4)
+      return (
+        "Defense • H" +
+        Math.min(...held(c).map((i) => c.world[c.div].belts[i].due))
+      );
+    if (!c.defended) return "Unifikasi • bela gelar dulu";
+    if (!unifyReady(c))
+      return "Unifikasi H" + (c.champSince + 112) + " • REP 42";
+    return "Pilih tawaran unifikasi";
+  }
+  if (c.blocked) return "Bangun ulang • " + c.blocked + " menang";
+  if (!c.regionalNow) return "Regional • 3 W, REP 12, Top 15";
+  if (!worldReady(c))
+    return c.rankWins < 2
+      ? "Kalahkan " + (2 - c.rankWins) + " lawan Top 15"
+      : "Dunia H" + (c.turned + 364) + " • REP 30";
+  return gate(c) || "Gelar dunia • masuk Top 5";
 }
 function feed(items: string[], empty: string) {
   return items.length
@@ -105,6 +128,7 @@ function feed(items: string[], empty: string) {
     : "<p>" + empty + "</p>";
 }
 export class Hub {
+  desk = new Desk();
   tab = 0;
   div = 0;
   org = 0;
@@ -115,6 +139,7 @@ export class Hub {
   move = 0;
   message = "";
   reset(c: Career, tab = 0) {
+    this.desk.reset(c);
     this.tab = tab;
     this.div = this.move = c.div;
     this.choice = this.view = this.page = 0;
@@ -123,20 +148,29 @@ export class Hub {
   }
   display(c: Career) {
     const active = c.contract,
-      locked = matchDay(c);
+      locked = matchDay(c) || c.retired;
     let body = "";
     const own = held(c);
     const pickRank = (n: number) => place(c, n) || "—";
-    const profile = `<div class="bio">${portrait("hero")}<div><i>${stage(c)}</i><h2>${c.name}</h2><em>${divisions[c.div]}</em><p>Amatir &nbsp; ${rec(c.am)}<br>Pro &nbsp; ${rec(c)} &nbsp; • &nbsp; ${c.ko} KO</p>${btn("stance", c.stance + " ↔", false, locked)}</div></div>`;
+    const profile = `<div class="bio">${portrait("hero")}<div><i>${stage(c)}</i><h2>${flag(c.nation)}${c.name}</h2><em>${divisions[c.div]}</em><p>Amatir &nbsp; ${rec(c.am)}<br>Pro &nbsp; ${rec(c)} &nbsp; • &nbsp; ${c.ko} KO</p>${btn("stance", c.stance + " ↔", false, locked)}</div></div>`;
     const energy = `<div class="condition"><span>Kesiapan &nbsp; ${c.energy}%</span><span>Fatigue &nbsp; ${100 - c.energy}%</span></div><div class="meter"><div style="width:${c.energy}%;background:${c.energy < 50 ? "#fa654e" : "#5ae8d9"}"></div></div>`;
-    if (this.tab === 0) {
-      body = `<div class="panes homegrid"><article>${profile}${energy}<div class="mini">REP ${c.rep} &nbsp; / &nbsp; ${c.xp} XP &nbsp; / &nbsp; ${c.cups} PIALA</div></article>
- <article class="next"><i>ROAD TO GLORY &nbsp; / &nbsp; ${gyms[c.gym]}</i><h3>${agenda(c)}</h3>
- ${active ? `<p>${active.kind} • H${active.date}<br>VS ${rival(c, active.foe).name} &nbsp; / &nbsp; ${active.rounds} RD</p>` : c.pro ? `<div class="worldrow">${titles.map((v, i) => `<span>${v}<br><b>${own.includes(i) ? "★" : "#" + pickRank(i)}</b></span>`).join("")}</div>` : `<p>Piala Kota &nbsp; / &nbsp; ${c.tourney ? "Final" : "Semifinal"}<br>${c.am.w} kemenangan &nbsp; · &nbsp; ${c.xp} XP</p>`}
+    if (this.desk.mode) body = this.desk.show(c, this);
+    else if (c.retired && [0, 1, 2].includes(this.tab)) {
+      body =
+        '<div class="panes"><article>' +
+        profile +
+        '</article><article class="camp"><i>LEGACY</i><h3>Pensiun</h3>' +
+        btn("desk-identity", "Pencapaian", true) +
+        btn("desk-fame", "Hall of Fame") +
+        btn("tab5", "Riwayat") +
+        "</article></div>";
+    } else if (this.tab === 0) {
+      body = `<div class="panes homegrid"><article>${profile}${energy}<div class="mini">${c.age} TH · REP ${c.rep} · POP ${c.pop} · SKILL ${c.rating} · ${c.xp} XP</div></article>
+ <article class="next"><i>${gyms[c.gym]} • ${country(c.nation)}</i><h3>${agenda(c)}</h3>
+ ${active ? `<p>${active.kind} • H${active.date}<br>VS ${rival(c, active.foe).name} &nbsp; / &nbsp; ${active.rounds} RD</p>` : c.pro ? `<div class="worldrow">${titles.map((v, i) => `<span>${v}<br><b>${own.includes(i) ? "★" : "#" + pickRank(i)}</b></span>`).join("")}</div>` : `<p>${tournamentOpen(c) ? competitions(c)[c.bracket!.level] : "Piala Kota"} • ${c.team ? "Timnas" : "Amatir"}<br>${c.am.w} kemenangan &nbsp; · &nbsp; ${c.xp} XP</p>`}
  <div class="duo">${btn("rest", "Istirahat +1", false, locked)}${btn("skip", active ? "Ke hari laga" : "+7 hari", false, locked)}</div>
  ${btn(locked ? "bout" : "openFight", locked ? "Naik ring »" : active ? "Lihat kontrak »" : "Buka Fight »", true)}</article></div>`;
-    }
-    if (this.tab === 1) {
+    } else if (this.tab === 1) {
       const captions = [
         "Heavy bag",
         "Speed bag",
@@ -145,31 +179,38 @@ export class Hub {
         "Mitt drills",
         "Breathing",
       ];
-      body = `<div class="panes"><article><i>CAMP &nbsp; / &nbsp; ${gyms[c.gym]}</i><h3>${coaches[c.coach]}</h3>${stats(c)}${energy}</article>
+      body = `<div class="panes drills5"><article><i>${gyms[c.gym]} • DASAR › RING</i><h3>${coaches[c.coach]}</h3>${stats(c, effective(c))}${energy}</article>
  <article><i>1 HARI &nbsp; / &nbsp; −18 ENERGI &nbsp; / &nbsp; +6 XP</i>
- <div class="drills">${captions.map((v, i) => btn("t" + i, v + "<small>" + names[i] + "</small>", false, locked || c.energy < 18 || c.stats[i] >= 95)).join("")}</div>
+ <div class="drills">${captions.map((v, i) => btn("t" + i, v + "<small>" + names[i] + "</small>", false, locked || c.injury > c.day || c.energy < 18 || c.stats[i] >= 95)).join("")}</div>
  <div class="duo">${btn("rest", "Pulih +1 hari", true, locked)}${btn("camp", "Gym & Coach")}</div>
- <p>Gear tersisa • ${c.gear} sesi</p></article></div>`;
+ <p>Gear • ${c.gear} sesi · ${c.injury > c.day ? "Cedera s.d. H" + c.injury : "Adaptasi " + c.adapt + " hari"}</p></article></div>`;
       if (this.detail === -2)
         body = `<div class="panes">${[gyms, coaches].map((group, j) => `<article class="camp"><i>${j ? "COACH" : "GYM"} / DAFTAR + MINGGUAN</i>${group.map((v, i) => btn((j ? "coach" : "gym") + i, v + " · $" + (j ? wages : fees)[i], (j ? c.coach : c.gym) === i, locked || (!!j && !c.pro))).join("")}<p>${j ? "Mira • Speed, Defense, Technique<br>Damar • Strength, Stamina, Recovery" : "Harbor +1 di bawah 75 • Summit +1<br>Pelatih terbuka setelah lisensi."}</p></article>`).join("")}</div>`;
-    }
-    if (this.tab === 2) {
+    } else if (this.tab === 2) {
       if (this.detail === -3) {
-        body = `<div class="panes"><article><i>PRO LICENSE</i><h3>Pilih pelatih debut</h3><p>Rekor amatir ${rec(c.am)} tetap tersimpan. Kamu mulai dari 0-0-0 sebagai profesional.</p><em>Proses lisensi • 3 hari</em></article><article class="camp"><i>BIAYA DAFTAR + MINGGUAN</i>${coaches.map((n, i) => btn("lic" + i, n + " · $" + wages[i], i === 0, c.cash < wages[i])).join("")}</article></div>`;
+        body = `<div class="panes"><article><i>PRO LICENSE</i><h3>Promotor lokal</h3><p>Rekor amatir ${rec(c.am)} tetap tersimpan. Kamu mulai dari 0-0-0 sebagai profesional.</p><em>Pilih pelatih • +$120 · komisi 6%</em></article><article class="camp"><i>BIAYA DAFTAR + MINGGUAN</i>${coaches.map((n, i) => btn("lic" + i, n + " · $" + wages[i], i === 0, c.cash + 120 < wages[i])).join("")}</article></div>`;
       } else {
         const list = offers(c);
+        if (!list.length)
+          return this.shell(
+            c,
+            '<div class="panes"><article><h3>Menunggu penantang</h3><p>Calon lawan sedang pulih. Majukan kalender untuk memeriksa jadwal.</p>' +
+              btn("skip", "+7 hari", true) +
+              "</article><article><h3>" +
+              agenda(c) +
+              "</h3></article></div>",
+          );
         this.choice = Math.min(this.choice, list.length - 1);
         const deal = list[this.choice],
           f = rival(c, deal.foe);
-        body = `<div class="panes fightgrid"><article class="opcard"><div class="ophead">${portrait("foe")}<div><i>${f.nation} • ${f.age} TH</i><h2>${f.name}</h2>${tale(f)}<p>${rec(f)} &nbsp; • &nbsp; ${f.ko} KO</p></div></div>${stats(f)}</article>
+        body = `<div class="panes fightgrid"><article class="opcard"><div class="ophead">${portrait("foe")}<div><i>${flag(f.nation)}${f.nation} • ${f.age} TH</i><h2>${f.name}</h2>${tale(f)}<p>${rec(f)} &nbsp; • &nbsp; ${f.ko} KO</p></div></div>${stats({ stats: effective(f) })}</article>
  <article class="deal"><div class="pager">${btn("opprev", "‹", false, list.length === 1)}<i>${active ? "KONTRAK" : "TAWARAN " + (this.choice + 1) + " / " + list.length}</i>${btn("opnext", "›", false, list.length === 1)}</div>
  <h3>${deal.kind}</h3><em>${deal.belts.map((i) => titles[i]).join(" + ") || divisions[c.div]}</em>
- <p>H${deal.date} &nbsp; · &nbsp; ${deal.rounds} RD &nbsp; · &nbsp; Kesiapan ${c.energy}%<br>${c.pro ? "Purse " + dollars(deal.purse) + " + " + dollars(deal.bonus) + " jika menang" : "Amatir • Tanpa bayaran laga"}</p>
- ${active ? btn(locked ? "bout" : "skip", locked ? "Naik ring »" : "Lompat ke hari laga »", true) : `<div class="duo">${btn("decline", "Tolak +3 hari")}${btn("sign", "Terima", true)}</div>`}
+ <p>H${deal.date} &nbsp; · &nbsp; ${deal.rounds} RD &nbsp; · &nbsp; Kesiapan ${c.energy}%<br>${c.pro ? "Purse " + dollars(deal.purse) + " · fee " + (deal.share ?? 0) + "% · bonus " + dollars(deal.bonus) : "Amatir • Tanpa bayaran laga"}</p>
+ ${active ? btn(locked ? "bout" : "skip", locked ? "Naik ring »" : "Lompat ke hari laga »", true) : `<div class="duo">${btn("decline", tournamentOpen(c) ? "Mundur" : "Tolak +3 hari")}${btn("sign", "Terima", true)}</div>`}
  ${!active && ready(c) ? btn("license", "Lisensi pro »", true) : '<div class="mini">' + agenda(c) + "</div>"}</article></div>`;
       }
-    }
-    if (this.tab === 3) {
+    } else if (this.tab === 3) {
       const group = c.world[this.div],
         beltState = group.belts[this.org];
       const champ =
@@ -183,9 +224,7 @@ export class Hub {
           this.detail === 0
             ? c
             : (group.pool.find((x) => x.id === this.detail) ?? champ);
-      const challenger = list.find(
-        (x) => x.id !== 0 && !held(c, this.div, x.id).length,
-      );
+      const challenger = challengePool(c, this.div, this.org)[0];
       body = `<div class="panes rankgrid"><article><div class="filter">${pick("division", divisions, this.div)}${pick("org", titles, this.org)}</div>
  <div class="pager">${btn("backrank", "‹")}<i>RANK ${1 + 5 * this.view} – ${5 + 5 * this.view} / 15</i>${btn("nextrank", "›")}</div>
  ${list
@@ -193,7 +232,7 @@ export class Hub {
    .map((x, i) =>
      btn(
        "bio" + x.id,
-       `<b>${i + 1 + this.view * 5}</b> ${x.name}<span>${rec(x)}</span>`,
+       `<b>${i + 1 + this.view * 5}</b> ${flag((x as Fighter).nation)}${x.name}<span>${rec(x)}</span>`,
        x.id === 0,
      ),
    )
@@ -201,13 +240,12 @@ export class Hub {
  <article class="scout"><div class="champ">${belt(this.org)}${champ ? btn("bio" + champ.id, "★ " + champ.name) : "VACANT"}</div>
  ${
    f
-     ? `<div class="scoutline">${portrait("scout")}<div><h3>${f.name}</h3><em>${styles[f.style]} • ${f.stance}</em><p>${"age" in f ? f.nation + " · " + f.age + " th · " : ""}Rep ${f.rep} • ${rec(f)}</p></div></div><div class="mini">STR ${f.stats[0]} · SPD ${f.stats[1]} · STA ${f.stats[2]} · DEF ${f.stats[3]} · TEC ${f.stats[4]} · REC ${f.stats[5]}</div>
+     ? `<div class="scoutline">${portrait("scout")}<div><h3>${flag(f.nation)}${f.name}</h3><em>${styles[f.style]} • ${f.stance}</em><p>${"age" in f ? f.nation + " · " + f.age + " th · " : ""}Rep ${f.rep} • ${rec(f)}</p></div></div><div class="mini">STR ${f.stats[0]} · SPD ${f.stats[1]} · STA ${f.stats[2]} · DEF ${f.stats[3]} · TEC ${f.stats[4]} · REC ${f.stats[5]}</div>
  ${feed(f.history.slice(this.page * 2, this.page * 2 + 2), "Belum ada laga")}${this.pages(f.history.length, 2)}`
      : "<h3>Gelar lowong</h3>"
  }
  <div class="mini">${champ ? "H" + beltState.due + " • " + beltState.defenses + " defense" : "Perebutan berikutnya"} · ${challenger?.name ?? ""}</div></article></div>`;
-    }
-    if (this.tab === 4) {
+    } else if (this.tab === 4) {
       body = `<div class="panes"><article><i>DOMPET &nbsp; / &nbsp; ${dollars(weekly(c))} PER MINGGU</i><h2>${dollars(c.cash)}</h2><em>+${dollars(c.income)} &nbsp; / &nbsp; −${dollars(c.expenses)}</em>
  <div class="shop">${btn("work", "Bantu gym +2 hari • +$110", true, locked || (!!active && active.date - c.day < 2))}${btn("gear", "Gear +6 sesi • $85", false, locked || c.cash < 85 || c.gear > 0)}${btn("clinic", "Fisio +1 hari • $45", false, locked || c.cash < 45 || c.energy >= 100)}</div></article>
  <article><i>TRANSAKSI • SALDO AWAL ${dollars(c.opening)}</i>${feed(
@@ -219,19 +257,66 @@ export class Hub {
      ),
    "Belum ada transaksi",
  )}${this.pages(c.ledger.length, 6)}</article></div>`;
-    }
-    if (this.tab === 5) {
+    } else if (this.tab === 5) {
       body = `<div class="panes careerlog"><article><i>${c.name} / ${stage(c)}</i><p>Amatir ${rec(c.am)} · Pro ${rec(c)} · ${c.ko} KO<br>${c.height} cm · ${weights[c.div]} kg · Reach ${c.span} cm · ${styles[c.style]}</p>
  <div class="awards">${titles.map((_, i) => `<span style="opacity:${own.includes(i) ? 1 : 0.28}">${belt(i)}</span>`).join("")}</div>
  <p>${c.collection.length} sabuk dunia · ${c.regional.length} regional · ${c.cups} piala</p>
- ${pick("move", divisions, this.move)} ${btn("transfer", "Pindah +" + (14 + 7 * Math.abs(c.div - this.move)) + " hari", false, !c.pro || !!c.contract || c.div === this.move)}</article>
+ ${pick("move", divisions, this.move)} ${btn("transfer", "Pindah +" + changeDays(c, this.move) + " hari", false, !c.pro || c.retired || c.injury > c.day || !!c.contract || c.div === this.move)}</article>
  <article><div class="duo">${btn("history", "Riwayat", this.detail !== -4)}${btn("collection", "Koleksi", this.detail === -4)}</div>
  ${this.records(c)}</article></div>`;
     }
-    return `<div class="hub"><div class="ribbon">${btn("home", "‹ Menu")}<h3>${tabs[this.tab]}</h3><i>${time(c)}</i><b>${dollars(c.cash)}</b></div>
+    return this.shell(c, body);
+  }
+  shell(c: Career, body: string) {
+    const title = this.desk.mode ? "World" : tabs[this.tab];
+    const extra =
+      (this.tab === 3 || (this.tab === 2 && offers(c).length)) &&
+      this.detail !== -3 &&
+      !this.desk.mode &&
+      !c.retired &&
+      (this.tab !== 3 ||
+        this.detail >= 0 ||
+        c.world[this.div].belts[this.org].owner >= 0)
+        ? btn("desk-scout", "Scout")
+        : "";
+    return `<div class="hub"><div class="ribbon ${this.tab === 3 || this.tab === 5 || this.desk.mode ? "compact" : ""}">${btn("home", "‹ Menu")}${this.desk.mode ? "" : "<h3>" + title + "</h3>"}${this.desk.menu(c, this)}${extra}<i>${this.tab === 3 || this.tab === 5 ? "H" + c.day : time(c)}</i><b>${dollars(c.cash)}</b></div>
  ${body}<div class="toast">${c.note || this.message || this.tip(c)}</div><div class="tabs">${tabs.map((n, i) => btn("tab" + i, icon(i) + n, this.tab === i)).join("")}</div></div>`;
   }
   tip(c: Career) {
+    if (this.desk.mode === "promoter")
+      return "Simulasi fiktif • Tidak berafiliasi dengan promotor mana pun.";
+    if (this.desk.mode === "mail")
+      return "Respons sebelum batas hari • Lewati tawaran biasa tanpa penalti otomatis.";
+    if (this.desk.mode === "events")
+      return "Dua kemenangan dan 100 XP membuka lisensi pro setelah turnamen.";
+    if (this.tab === 4 && !this.desk.mode && c.sponsorEnd > c.day)
+      return (
+        "Atlas Sport aktif sampai H" + c.sponsorEnd + " · bonus $100 per laga"
+      );
+    if (
+      (this.desk.mode === "weight" || (this.tab === 5 && !this.desk.mode)) &&
+      c.injury > c.day
+    )
+      return (
+        "Pindah kelas setelah cedera pulih pada H" +
+        c.injury +
+        " • Buka Home → Kalender"
+      );
+    if (this.desk.mode === "weight")
+      return "Pindah kelas melepas sabuk dan mengulang peringkat. Atribut dasar tetap.";
+    if (this.desk.mode) return date(c.day) + " • " + stage(c);
+    if (c.retired) return "Arsip karier • Pensiun";
+    if (this.tab === 0 && gate(c)) return "Juara unified • " + gate(c);
+    if (this.tab === 0)
+      return c.mail.some((m) => m.state === "Aktif")
+        ? "Inbox • " +
+            c.mail.find((m) => m.state === "Aktif")!.subject +
+            " • batas H" +
+            c.mail.find((m) => m.state === "Aktif")!.deadline
+        : c.energy < 72
+          ? "Fatigue menurunkan atribut. Istirahat sebelum laga."
+          : "Kalender • Lompat sampai 91 hari";
+
     if (this.detail === -3)
       return "Mira mengasah teknik. Damar melatih fisik. Pelatih klub gratis.";
     if (this.detail === -2) return "Ketuk Training untuk kembali ke latihan.";
@@ -241,7 +326,7 @@ export class Hub {
         : agenda(c),
       "Latihan berlebih menurunkan kesiapan bertanding.",
       c.pro
-        ? "Sponsor otomatis mulai reputasi 18."
+        ? "Sponsor dasar mulai REP 18. Periksa Inbox untuk penawaran lain."
         : "Menangkan semifinal dan final untuk meraih Piala Kota.",
       "Pilih nama untuk melihat statistik dan laga terakhir.",
       "Bantuan klub tersedia otomatis saat biaya hidup tak terpenuhi.",
@@ -270,7 +355,8 @@ export class Hub {
     );
   }
   selected(c: Career): Fighter | Career {
-    if (this.tab === 2) return rival(c, offers(c)[this.choice].foe);
+    if (this.tab === 2 && !c.retired && offers(c)[this.choice])
+      return rival(c, offers(c)[this.choice].foe);
     if (this.tab === 3) {
       const d = c.world[this.div],
         id = this.detail < 0 ? d.belts[this.org].owner : this.detail;
@@ -282,6 +368,7 @@ export class Hub {
     const n = Number(id.match(/\d+$/)?.[0] || 0);
     this.message = "";
     c.note = "";
+    if (this.desk.action(c, this, id)) return;
     if (id.startsWith("tab")) this.reset(c, n);
     else if (id.startsWith("bio")) {
       this.detail = n;
@@ -330,6 +417,7 @@ export class Hub {
           this.message = "Kontrak aktif • Latihan atau istirahat sebelum laga";
           break;
         case "decline":
+          if (tournamentOpen(c) && !confirm("Mundur dari turnamen ini?")) break;
           decline(c);
           this.choice = 0;
           break;
@@ -367,10 +455,12 @@ export class Hub {
             confirm(
               "Pindah ke " +
                 divisions[this.move] +
-                "? Sabuk aktif akan dilepas.",
+                " selama " +
+                changeDays(c, this.move) +
+                " hari? Sabuk dan ranking akan dilepas. Lihat Kelas & fisik di Training untuk proyeksi.",
             )
           ) {
-            transfer(c, this.move);
+            if (!transfer(c, this.move)) break;
             this.reset(c);
             this.message = "Persiapan selesai • " + divisions[c.div];
           }
