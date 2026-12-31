@@ -21,12 +21,12 @@ export function unlock() {
   }
   if (ctx.state === "suspended") void ctx.resume();
 }
-export function sound(id: string) {
+export function sound(id: string, gainFactor = 1) {
   if (!ctx) return;
   if (id === "Crowd" && cheer) {
     let src = ctx.createBufferSource(),
       volume = ctx.createGain();
-    volume.gain.value = settings.crowd / 100;
+    volume.gain.value = (settings.crowd / 100) * gainFactor;
     src.buffer = cheer;
     src.connect(volume).connect(ctx.destination);
     src.start();

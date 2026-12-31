@@ -1,3 +1,5 @@
+import { terms } from "./management.ts";
+import { fatigue } from "./camp";
 import { Desk } from "./desk";
 import { flag, codes, country } from "./nations";
 import { effective, changeDays } from "./physical";
@@ -31,6 +33,7 @@ import {
   weights,
 } from "./roster.ts";
 import { held, place, ranking, rec } from "./ranking.ts";
+import { rent, nextMonth } from "./economy.ts";
 import { gyms, coaches, fees, wages, post, weekly } from "./economy.ts";
 const tabs = ["Home", "Training", "Fight", "Rankings", "Finance", "Profile"];
 const paths = [
@@ -153,7 +156,8 @@ export class Hub {
     const own = held(c);
     const pickRank = (n: number) => place(c, n) || "—";
     const profile = `<div class="bio">${portrait("hero")}<div><i>${stage(c)}</i><h2>${flag(c.nation)}${c.name}</h2><em>${divisions[c.div]}</em><p>Amatir &nbsp; ${rec(c.am)}<br>Pro &nbsp; ${rec(c)} &nbsp; • &nbsp; ${c.ko} KO</p>${btn("stance", c.stance + " ↔", false, locked)}</div></div>`;
-    const energy = `<div class="condition"><span>Kesiapan &nbsp; ${c.energy}%</span><span>Fatigue &nbsp; ${100 - c.energy}%</span></div><div class="meter"><div style="width:${c.energy}%;background:${c.energy < 50 ? "#fa654e" : "#5ae8d9"}"></div></div>`;
+    const readiness = 100 - fatigue(c);
+    const energy = `<div class="condition"><span>Kesiapan &nbsp; ${readiness}%</span><span>Fatigue &nbsp; ${fatigue(c)}%</span></div><div class="meter"><div style="width:${readiness}%;background:${readiness < 50 ? "#fa654e" : "#5ae8d9"}"></div></div>`;
     if (this.desk.mode) body = this.desk.show(c, this);
     else if (c.retired && [0, 1, 2].includes(this.tab)) {
       body =
@@ -188,7 +192,7 @@ export class Hub {
         body = `<div class="panes">${[gyms, coaches].map((group, j) => `<article class="camp"><i>${j ? "COACH" : "GYM"} / DAFTAR + MINGGUAN</i>${group.map((v, i) => btn((j ? "coach" : "gym") + i, v + " · $" + (j ? wages : fees)[i], (j ? c.coach : c.gym) === i, locked || (!!j && !c.pro))).join("")}<p>${j ? "Mira • Speed, Defense, Technique<br>Damar • Strength, Stamina, Recovery" : "Harbor +1 di bawah 75 • Summit +1<br>Pelatih terbuka setelah lisensi."}</p></article>`).join("")}</div>`;
     } else if (this.tab === 2) {
       if (this.detail === -3) {
-        body = `<div class="panes"><article><i>PRO LICENSE</i><h3>Promotor lokal</h3><p>Rekor amatir ${rec(c.am)} tetap tersimpan. Kamu mulai dari 0-0-0 sebagai profesional.</p><em>Pilih pelatih • +$120 · komisi 6%</em></article><article class="camp"><i>BIAYA DAFTAR + MINGGUAN</i>${coaches.map((n, i) => btn("lic" + i, n + " · $" + wages[i], i === 0, c.cash + 120 < wages[i])).join("")}</article></div>`;
+        body = `<div class="panes"><article><i>PRO LICENSE</i><h3>Promotor lokal</h3><p>Rekor amatir ${rec(c.am)} tetap tersimpan. Kamu mulai dari 0-0-0 sebagai profesional.</p><em>Pilih pelatih • +${dollars(terms(c, 0).paid)} · komisi ${terms(c, 0).split}%</em></article><article class="camp"><i>BIAYA DAFTAR + MINGGUAN</i>${coaches.map((n, i) => btn("lic" + i, n + " · $" + wages[i], i === 0, c.cash + terms(c, 0).paid < wages[i])).join("")}</article></div>`;
       } else {
         const list = offers(c);
         if (!list.length)
@@ -206,7 +210,7 @@ export class Hub {
         body = `<div class="panes fightgrid"><article class="opcard"><div class="ophead">${portrait("foe")}<div><i>${flag(f.nation)}${f.nation} • ${f.age} TH</i><h2>${f.name}</h2>${tale(f)}<p>${rec(f)} &nbsp; • &nbsp; ${f.ko} KO</p></div></div>${stats({ stats: effective(f) })}</article>
  <article class="deal"><div class="pager">${btn("opprev", "‹", false, list.length === 1)}<i>${active ? "KONTRAK" : "TAWARAN " + (this.choice + 1) + " / " + list.length}</i>${btn("opnext", "›", false, list.length === 1)}</div>
  <h3>${deal.kind}</h3><em>${deal.belts.map((i) => titles[i]).join(" + ") || divisions[c.div]}</em>
- <p>H${deal.date} &nbsp; · &nbsp; ${deal.rounds} RD &nbsp; · &nbsp; Kesiapan ${c.energy}%<br>${c.pro ? "Purse " + dollars(deal.purse) + " · fee " + (deal.share ?? 0) + "% · bonus " + dollars(deal.bonus) : "Amatir • Tanpa bayaran laga"}</p>
+ <p>H${deal.date} &nbsp; · &nbsp; ${deal.rounds} RD &nbsp; · &nbsp; Kesiapan ${readiness}%<br>${c.pro ? "Purse " + dollars(deal.purse) + " · fee " + (deal.share ?? 0) + "% · bonus " + dollars(deal.bonus) : "Amatir • Tanpa bayaran laga"}</p>
  ${active ? btn(locked ? "bout" : "skip", locked ? "Naik ring »" : "Lompat ke hari laga »", true) : `<div class="duo">${btn("decline", tournamentOpen(c) ? "Mundur" : "Tolak +3 hari")}${btn("sign", "Terima", true)}</div>`}
  ${!active && ready(c) ? btn("license", "Lisensi pro »", true) : '<div class="mini">' + agenda(c) + "</div>"}</article></div>`;
       }
@@ -246,7 +250,7 @@ export class Hub {
  }
  <div class="mini">${champ ? "H" + beltState.due + " • " + beltState.defenses + " defense" : "Perebutan berikutnya"} · ${challenger?.name ?? ""}</div></article></div>`;
     } else if (this.tab === 4) {
-      body = `<div class="panes"><article><i>DOMPET &nbsp; / &nbsp; ${dollars(weekly(c))} PER MINGGU</i><h2>${dollars(c.cash)}</h2><em>+${dollars(c.income)} &nbsp; / &nbsp; −${dollars(c.expenses)}</em>
+      body = `<div class="panes"><article><i>HIDUP ${dollars(rent(c))} • H${nextMonth(c)}</i><h2>${dollars(c.cash)}</h2><em>+${dollars(c.income)} &nbsp; / &nbsp; −${dollars(c.expenses)}</em>
  <div class="shop">${btn("work", "Bantu gym +2 hari • +$110", true, locked || (!!active && active.date - c.day < 2))}${btn("gear", "Gear +6 sesi • $85", false, locked || c.cash < 85 || c.gear > 0)}${btn("clinic", "Fisio +1 hari • $45", false, locked || c.cash < 45 || c.energy >= 100)}</div></article>
  <article><i>TRANSAKSI • SALDO AWAL ${dollars(c.opening)}</i>${feed(
    c.ledger
@@ -290,9 +294,7 @@ export class Hub {
     if (this.desk.mode === "events")
       return "Dua kemenangan dan 100 XP membuka lisensi pro setelah turnamen.";
     if (this.tab === 4 && !this.desk.mode && c.sponsorEnd > c.day)
-      return (
-        "Atlas Sport aktif sampai H" + c.sponsorEnd + " · bonus $100 per laga"
-      );
+      return "Sponsor aktif sampai H" + c.sponsorEnd + " · cek Finance";
     if (
       (this.desk.mode === "weight" || (this.tab === 5 && !this.desk.mode)) &&
       c.injury > c.day

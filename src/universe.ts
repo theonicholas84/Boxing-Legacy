@@ -49,6 +49,9 @@ export type Mail = {
   ref: number;
   state: string;
   fair: boolean;
+  quote?: { pay: number; bonus: number; score: number; goal: number };
+  signing?: number;
+  legacyAtlas?: boolean;
 };
 export type Dealership = {
   id: number;
@@ -313,6 +316,9 @@ export function retire(c: Career) {
   vacate(c, c.div, 0, "Pensiun");
   archive(c, c);
   c.retired = true;
+  c.sponsor = null;
+  c.sponsorEnd = 0;
+  c.dialogs = [];
   c.management = null;
   c.history.unshift("H" + c.day + " · Pensiun pada usia " + c.age);
   for (const m of c.mail) if (m.state === "Aktif") m.state = "Ditutup";

@@ -1,12 +1,20 @@
 import { Bout } from "./engine.ts";
 import { adjusted, type Fighter, type Look, roster } from "./roster.ts";
 export type Entrant = Look & {
+  skills?: number[];
+  nation?: string;
+  w?: number;
+  l?: number;
+  d?: number;
+  rep?: number;
+  fans?: number;
   name: string;
   stance: string;
   stats: number[];
   style: number;
 };
 export type Card = {
+  seconds?: number;
   left: Entrant;
   right: Fighter;
   arena: number;
@@ -30,18 +38,33 @@ export function makeBout(card: Card) {
     left.stance,
   );
   // Longer cards reward sustained pressure and winning on points.
-  b.damageScale =
-    rounds < 3
-      ? 1
-      : rounds === 3
-        ? 0.78
-        : rounds === 6
-          ? 0.6
-          : rounds === 8
-            ? 0.53
-            : 0.46;
+  b.seconds = b.time = card.seconds ?? 60;
   b.amateur = !!card.amateur;
-  if (b.amateur) b.damageScale = 0.6;
+  b.damageScale =
+    (b.amateur
+      ? 0.6
+      : rounds === 1
+        ? 1
+        : rounds <= 3
+          ? 0.78
+          : rounds <= 6
+            ? 0.43
+            : rounds <= 8
+              ? 0.31
+              : rounds <= 10
+                ? 0.26
+                : 0.21) *
+    (60 / b.seconds) ** 0.64;
+  b.a.skills = left.skills ?? b.a.skills;
+  b.b.skills = right.skills ?? b.b.skills;
+  const fame = Math.max(left.rep ?? 0, right.rep ?? 0) / 100;
+  b.crowd = Math.min(
+    1,
+    fame * 0.25 +
+      ((left.fans ?? 0) + (right.fans ?? 0)) / 150000 +
+      (title.length ? 0.4 : 0),
+  );
+  b.entrance = title ? 4.8 : 2.65 + fame * 1.3;
   b.rounds = rounds;
   b.arena = arena;
   b.title = title;

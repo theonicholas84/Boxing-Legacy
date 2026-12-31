@@ -26,7 +26,7 @@ with sync_playwright() as p:
  def hit(k):t.locator('[data-action="'+k+'"]').click(timeout=6000)
  def shot(k):
   t.wait_for_timeout(200)
-  if os.getenv('CAPTURE'):t.screenshot(path='/tmp/v5-'+k+'.png')
+  if os.getenv('CAPTURE'):t.screenshot(path='/tmp/v6-'+k+'.png')
   overflow=t.evaluate("""Array.from(document.querySelectorAll('.panes article')).map(el=>Math.round(el.getBoundingClientRect().bottom-document.querySelector('.toast').getBoundingClientRect().top))""")
   print(k,overflow)
   assert not any(v>1 for v in overflow),(k,overflow)
@@ -38,9 +38,9 @@ with sync_playwright() as p:
  assert state()['coach']==1 and state()['pro'] and state()['w']==0 and state()['am']['w']==2
  start(1);shot('unified');hit('tab3');shot('rank2');hit('newer');hit('older');hit('tab4');shot('ledger');hit('tab5');shot('log');hit('collection');shot('trophies');hit('tab2');hit('opnext');shot('unify');hit('sign')
  assert len(state()['contract']['belts'])==4
- hit('skip');t.reload();hit('gym');hit('bout');hit('fast')
+ hit('skip');t.reload();hit('gym');hit('bout');hit('weighpass');hit('fast')
  t.evaluate("""window.auto=setInterval(()=>{let k=document.querySelector('.rise:not([hidden])')?'Enter':document.querySelector('.signal')?.textContent.includes('! ')?'q':'k';window.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:k==='Enter'?'Enter':''}))},140)""")
- t.locator('section[data-phase="end"] .fast').wait_for(timeout=430000)
+ t.locator('section[data-phase="end"] .fast').wait_for(timeout=1200000)
  t.evaluate("clearInterval(window.auto)")
  t.wait_for_timeout(1500);shot('belt');hit('fast');shot('champ');print(t.locator('section').inner_text())
  assert not state()['contract']

@@ -37,6 +37,7 @@ export function separate(a: Boxer, b: Boxer, min = 42) {
 export function stride(p: Boxer, mx: number, my: number, dt: number) {
   const speed =
     (106 + p.stats[1] * 0.24 + (p.style === 0 ? 6 : 0)) *
+    (1 + p.skill(8) * 0.095) *
     (p.state === "guard" ? 0.65 : p.busy ? 0 : 1);
   const scale = speed / Math.max(1, Math.hypot(mx, my));
   const dx = Math.cos(p.angle),

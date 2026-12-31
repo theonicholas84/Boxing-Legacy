@@ -413,7 +413,10 @@ export class Ringside {
         const rear = lead ? 0 : extend * [0.5, 3.2, 2.1, 3.6][p.move];
         const toe = t.angle + s * rear * 0.11;
         const z = planted ? f.z : 0;
-        const foot: Point = [X + t.x - p.x, Y + (t.y - p.y) * 0.6 - z];
+        const foot: Point = [
+          round(X + t.x - p.x),
+          round(Y + (t.y - p.y) * 0.6 - z),
+        ];
         const knee: Point = [
           mix(hip[0] + s * 4 * -dy, foot[0], 0.52) +
             dx * (7 + z * 0.75 + sink * 0.12) -
@@ -489,7 +492,7 @@ export class Ringside {
       const reach = Math.min(p.reach, gap(b.a, b.b)) - 10;
       let forward = mix(
         lean +
-          (lead ? 18 + (p.style === 0 ? 3 : 0) : 13) +
+          (lead ? 21 + (p.style === 0 ? 3 : 0) : 14) +
           guard * 3 -
           load * 5,
         reach,
@@ -540,13 +543,13 @@ export class Ringside {
       }
       const glove = pos(forward, offset, height);
       const elbow = pos(
-        mix(lean + 9, reach * 0.54, punch) + clinch * 10,
+        mix(lean + 7 + guard * 3, reach * 0.53, punch) + clinch * 10,
         tilt +
           s *
             (17 + size - guard * 4 + (p.move === 2 ? 12 : -7) * (load + punch)),
         mix(
           54 - sink + clinch * 11 + guard * 4,
-          win ? 88 : p.body ? 55 : p.move === 3 ? 63 : 76,
+          win ? 88 : p.body ? 55 : p.move === 3 ? 63 : 79,
           win ? 1 : punch,
         ),
       );
@@ -574,6 +577,12 @@ export class Ringside {
         10,
       );
       this.oval(ink, ...glove, 10, 10);
+      this.line(
+        "#667aa1",
+        [mix(glove[0], elbow[0], 0.36), mix(glove[1], elbow[1], 0.36)],
+        [mix(glove[0], elbow[0], 0.41), mix(glove[1], elbow[1], 0.41)],
+        8,
+      );
       this.box(shade, elbow[0] - 2, elbow[1] + 2, 5, 2);
       this.oval(gd, ...glove, 9, 9);
       this.oval(g, glove[0] - 1, glove[1] - 2, 8, 6);
@@ -744,12 +753,26 @@ export class Ringside {
     if (!b.freeze) this.clock += dt * 0.001 * (b.slow ? 0.62 : 1);
     this.reaction = Math.max(0, this.reaction - dt);
     c.drawImage(
-      this.grounds[Math.floor(this.clock * (this.reaction ? 10 : 4)) % 3],
+      this.grounds[
+        Math.floor(this.clock * (this.reaction ? 10 : 4 + b.crowd * 2)) % 3
+      ],
       0,
       0,
     );
+    if (b.phase === "intro" && b.crowd > 0.12) {
+      for (const p of [b.a, b.b]) {
+        const [x, y] = screen(p);
+        c.fillStyle = "rgba(255,234,183," + (0.045 + b.crowd * 0.125) + ")";
+        c.beginPath();
+        c.moveTo(x + Math.sin(this.clock * 2) * 26, 6);
+        c.lineTo(x + 43, y);
+        c.lineTo(x - 43, y);
+        c.fill();
+        this.oval("#ffdf9444", x, y, 42, 9);
+      }
+    }
     if (this.reaction > 0 || b.phase === "end")
-      for (let n = 0; n < 9; n++) {
+      for (let n = 0; n < 5 + Math.round(7 * b.crowd); n++) {
         let x = 85 + ((n * 53 + round(this.clock * 6) * 17) % 310),
           y = 50 + (n % 3) * 7;
         this.box(white, x - 3, y, 7, 1);

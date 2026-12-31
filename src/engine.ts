@@ -1,3 +1,4 @@
+import { Judges } from "./judging.ts";
 import { Steps } from "./steps.ts";
 import { stride, separate, gap } from "./footwork.ts";
 import { rivals, stances } from "./roster.ts";
@@ -13,6 +14,13 @@ export const attacks = [
 ];
 export class Boxer {
   steps = new Steps();
+  skills: number[] = Array(14).fill(0);
+  punches = [0, 0, 0, 0];
+  pressure = 0;
+  control = 0;
+  skill(i: number) {
+    return (this.skills[i] || 0) / 100;
+  }
   momentum = 0;
   x = 0;
   y = 0;
@@ -75,7 +83,8 @@ export class Boxer {
   bodyHits = 0;
   get slipping() {
     return (
-      (this.state === "left" || this.state === "right") && this.age < 0.385
+      (this.state === "left" || this.state === "right") &&
+      this.age < 0.385 + this.skill(7) * 0.028
     );
   }
   get tired() {
@@ -186,6 +195,8 @@ export class Boxer {
     this.power =
       (1 + 0.048 * this.momentum) *
       dmg *
+      (1 + 0.126 * this.skill(i)) *
+      (this.counter ? 1 + 0.093 * this.skill(4) : 1) *
       (this.style === 1 && i >= 2
         ? 1.065
         : this.style === 2 && this.counter
@@ -254,6 +265,10 @@ export class Bout {
   b: Boxer;
   index: number;
   phase = "intro";
+  judges = new Judges();
+  seconds = 60;
+  entrance = 1.25;
+  crowd = 0;
   arena = 0;
   amateur = false;
   rounds = 3;
@@ -345,6 +360,7 @@ export class Bout {
           5 +
             x.stats[2] * 0.028 +
             x.recovery * 0.01 +
+            x.skill(9) * 1.14 +
             x.sp * 0.018 +
             this.vigor * 0.04 -
             1.25 * (x.downs - 1) -
@@ -452,7 +468,7 @@ export class Bout {
         y.sp = Math.min(100, y.sp + 3);
         y.dodgeRefund = false;
       }
-      const perfect = y.age <= 0.16;
+      const perfect = y.age <= 0.16 + y.skill(7) * 0.028;
       y.window = perfect ? 0.85 : 0.64;
       y.dodged++;
       if (perfect) {
@@ -467,6 +483,7 @@ export class Bout {
     let dmg =
       this.damageScale *
       x.power *
+      (1 - y.skill(5) * 0.115) *
       (1.19 - y.stats[3] * 0.004) *
       (guard ? 0.16 : 1);
     y.lowHit = x.body;
@@ -479,7 +496,9 @@ export class Bout {
       y.staminaDelay = Math.max(y.staminaDelay, 0.28);
       y.integrity = Math.max(
         0,
-        y.integrity - ([19, 28, 40, 52][x.move] + (x.body ? 10 : 0)),
+        y.integrity -
+          (1 - 0.16 * y.skill(6)) *
+            ([19, 28, 40, 52][x.move] + (x.body ? 10 : 0)),
       );
       y.guardDelay = 0.75;
       if (!y.integrity || !y.sp) {
@@ -490,6 +509,13 @@ export class Bout {
     } else {
       y.clearChain();
       x.landed++;
+      x.punches[x.move]++;
+      if (
+        x.momentum > 0.1 ||
+        x.combo > 0 ||
+        Math.hypot(x.x, x.y) < Math.hypot(y.x, y.y) - 16
+      )
+        x.pressure++;
       x.combo = x.lastPunch === x.move || x.combo === 4 ? 1 : x.combo + 1;
       x.lastPunch = x.move;
       x.chainTime = 0.91;
@@ -541,6 +567,7 @@ export class Bout {
     adapt.call(this, dt);
   }
   finish(method: string, result: number) {
+    if (method !== "Decision") this.judges.record(this, false);
     this.method = method;
     this.result = result;
     this.phase = "end";
@@ -570,13 +597,22 @@ export class Bout {
     this.clock += dt;
     let { a, b } = this;
     if (this.phase === "intro") {
-      if (this.clock >= 1.25) this.reset(true);
+      const t = Math.min(1, this.clock / (this.entrance * 0.8));
+      for (const [p, k] of [
+        [a, -1],
+        [b, 1],
+      ] as const) {
+        p.x = k * (48 + 61 * (1 - t) ** 1.6);
+        p.y = -k * (22 + 12 * (1 - t));
+        p.angle = Math.atan2(-p.y, -p.x);
+      }
+      if (this.clock >= this.entrance) this.reset(true);
       return;
     }
     if (this.phase === "break") {
       if (this.clock >= 4) {
         this.round++;
-        this.time = 60;
+        this.time = this.seconds;
         for (let x of [a, b]) {
           x.sp = Math.min(100, x.sp + 31 + x.recovery * 0.15);
           x.hp = Math.min(100, x.hp + 8 + x.recovery * 0.09);
@@ -652,22 +688,9 @@ export class Bout {
     if (this.phase !== "fight") return;
     this.time = Math.max(0, this.time - dt);
     if (!this.time) {
-      for (let [x, y] of [
-        [a, b],
-        [b, a],
-      ])
-        x.score += Math.max(6, 10 - Number(x.points < y.points) - x.rd);
+      this.judges.record(this);
       if (this.round === this.rounds)
-        this.finish(
-          "Decision",
-          Math.sign(a.score - b.score) ||
-            (this.amateur
-              ? Math.sign(a.landed - b.landed) ||
-                Math.sign(a.damage - b.damage) ||
-                Math.sign(a.hp - b.hp) ||
-                1
-              : 0),
-        );
+        this.finish("Decision", this.judges.verdict(this));
       else {
         this.phase = "break";
         this.clock = 0;
@@ -685,6 +708,9 @@ export class Bout {
     this.ai(dt);
     if (this.phase !== "fight") return;
     this.walk(dt);
+    const territory = Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y);
+    if (Math.abs(territory) > 12 && this.distance < 1.55)
+      (territory < 0 ? a : b).control += dt;
     for (let [x, y] of [
       [a, b],
       [b, a],

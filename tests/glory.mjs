@@ -226,7 +226,7 @@ test("gym fees, gear, training, fatigue, credit limits, subsidies and recovery",
   assert.equal(c.stats[1], 50);
   assert.equal(c.gear, 5);
   assert.ok(!post(c, "overdraft", -300));
-  advance(c, 28);
+  advance(c, 32);
   assert.equal(c.gym, 0);
   assert.equal(c.energy, 100);
   bills(c);

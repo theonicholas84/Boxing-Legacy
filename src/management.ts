@@ -1,3 +1,6 @@
+import { move } from "./accounts.ts";
+import { pitch, agencyScore } from "./business.ts";
+import { relation, invite, bond } from "./social.ts";
 import type { Career } from "./career.ts";
 import { post } from "./economy.ts";
 import { limit } from "./physical.ts";
@@ -63,6 +66,8 @@ export const agencies = [
 export function appeal(c: Career) {
   return Math.round(
     c.rep * 0.65 +
+      Math.min(20, Math.sqrt(c.fans) * 0.05) +
+      c.skills[11] * 0.055 +
       c.pop * 0.32 +
       Math.min(23, c.amPoints * 0.06) +
       Math.min(15, c.quality * 0.37) +
@@ -74,15 +79,46 @@ export function appeal(c: Career) {
   );
 }
 export const eligible = (c: Career, i: number) =>
-  !!agencies[i] && (i === 0 || appeal(c) >= [0, 29, 55, 25, 40][i]);
+  !!agencies[i] &&
+  (i === 0 ||
+    (c.offices[i].cash > 8000 &&
+      !(i === c.noBid && c.noBidUntil > c.day) &&
+      appeal(c) +
+        agencyScore(c, c, i) * 0.46 +
+        relation(c, "agency" + i) * 0.3 >=
+        [0, 33, 57, 28, 41][i]));
 export function terms(c: Career, i: number, counter = false): Dealership {
   const a = agencies[i];
+  const bid = c.mail.find(
+    (m) =>
+      m.type === "Promotor" &&
+      m.ref === i &&
+      m.state === "Aktif" &&
+      m.deadline >= c.day,
+  )?.signing;
   const months = a.months + (counter ? 6 : 0);
   return {
     id: i,
     months,
-    split: a.split - (counter ? 3 : 0),
-    paid: Math.round(a.bonus * (1 + c.pop / 140) * (counter ? 0.7 : 1)),
+    split:
+      a.split -
+      (counter
+        ? 3 +
+          Math.min(
+            2,
+            Math.floor(
+              (c.skills[12] + Math.max(0, relation(c, "agency" + i))) / 45,
+            ) + Number(c.negotiate && c.negotiationWith === i),
+          )
+        : 0),
+    paid: Math.round(
+      (bid ??
+        a.bonus *
+          (1 +
+            c.pop / 140 +
+            Math.min(0.8, Math.sqrt(c.fans) * 0.001) * Number(i > 0))) *
+        (counter ? 0.7 : 1),
+    ),
     expires: c.day + Math.round((months * 364) / 12),
     done: 0,
     target: a.target + Number(counter),
@@ -91,7 +127,19 @@ export function terms(c: Career, i: number, counter = false): Dealership {
 export function hirePromoter(c: Career, i: number, counter = false) {
   if (c.retired || c.management || !eligible(c, i) || c.contract) return false;
   const deal = terms(c, i, counter);
+  if (!move(c.offices[i], -deal.paid)) return false;
   c.management = deal;
+  bond(c, "agency" + i, 3);
+  invite(
+    c,
+    "Promotor",
+    "agency" + i,
+    agencies[i].name,
+    "Apa tujuan utama kerja sama kita?",
+    i,
+    i === 3 ? 1 : 0,
+    49,
+  );
   c.agency = i;
   post(c, "Kontrak • " + agencies[i].name, deal.paid);
   c.history.unshift(
@@ -127,6 +175,16 @@ export function solicit(c: Career) {
       continue;
     const a = agencies[n],
       t = terms(c, n);
+    invite(
+      c,
+      "Promotor",
+      "agency" + n,
+      a.name,
+      "Apa yang Anda harapkan dari kontrak ini?",
+      n,
+      n === 3 ? 1 : -1,
+      49,
+    );
     send(
       c,
       "Promotor",
@@ -145,22 +203,25 @@ export function solicit(c: Career) {
       c.day + 49,
       n,
     );
+    c.mail[0].signing = t.paid;
   }
   if (
     !c.management &&
     !c.mail.some(
       (m) => m.type === "Promotor" && m.ref === 0 && m.deadline > c.day - 90,
     )
-  )
+  ) {
     send(
       c,
       "Promotor",
       agencies[0].name,
       "Kontrak lokal",
-      "Jalur terbuka • $120 untuk 12 bulan, 6%, dua laga.",
+      "Jalur terbuka • $" + terms(c, 0).paid + " untuk 12 bulan, 6%, dua laga.",
       c.day + 42,
       0,
     );
+    c.mail[0].signing = terms(c, 0).paid;
+  }
 }
 export const exempt = (c: Career) =>
   !!c.contract ||
@@ -206,7 +267,8 @@ export function expire(c: Career) {
       );
     if (c.day >= p.expires) {
       const ok = p.done >= p.target;
-      if (ok) post(c, "Komitmen kontrak", Math.round(p.paid * 0.4));
+      if (ok && move(c.offices[p.id], -Math.round(p.paid * 0.4)))
+        post(c, "Komitmen kontrak", Math.round(p.paid * 0.4));
       else if (!exempt(c)) c.rep = limit(c.rep - 3);
       c.history.unshift(
         "H" +
@@ -218,6 +280,21 @@ export function expire(c: Career) {
           "/" +
           p.target,
       );
+      bond(c, "agency" + p.id, ok ? 8 : -6);
+      if (!ok && p.id && !exempt(c)) {
+        c.noBid = p.id;
+        c.noBidUntil = c.day + 112;
+      }
+      if (ok && eligible(c, p.id))
+        send(
+          c,
+          "Promotor",
+          agencies[p.id].name,
+          "Tawaran perpanjangan",
+          "Target terpenuhi • tinjau syarat baru di Promotor.",
+          c.day + 42,
+          p.id,
+        );
       c.management = null;
       c.agency = 0;
       solicit(c);
@@ -242,21 +319,8 @@ export function expire(c: Career) {
 }
 export function commercial(c: Career) {
   if (c.day % 28 === 0) solicit(c);
+  pitch(c);
   if (!c.pro || c.contract) return;
-  if (
-    c.rep + c.pop >= 38 &&
-    c.sponsorEnd < c.day &&
-    !c.mail.some((m) => m.type === "Sponsor" && m.deadline >= c.day - 100)
-  ) {
-    send(
-      c,
-      "Sponsor",
-      "Atlas Sport",
-      "Kontrak 26 minggu",
-      "Bonus $" + (100 + c.pop * 3) + " di muka dan tambahan $100 per laga.",
-      c.day + 42,
-    );
-  }
   if (
     c.day < c.injury ||
     c.day - c.lastNotice < Math.max(42, 98 - Math.floor((c.pop + c.rep) * 0.28))
@@ -288,6 +352,16 @@ export function commercial(c: Career) {
       Math.max(c.day, c.readyDay) + 28,
       f.id,
       fair,
+    );
+    invite(
+      c,
+      "Rival",
+      "foe" + f.id,
+      f.name,
+      "Ayo hadapi saya. Berani terima tantangan ini?",
+      f.id,
+      f.style === 1 ? 1 : -1,
+      Math.max(0, c.readyDay - c.day) + 28,
     );
     c.lastNotice = c.day;
   }

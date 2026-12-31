@@ -1,3 +1,10 @@
+import { beyond } from "./accounts.ts";
+import { sponsorDay, npcMonth, endorse, npcEvent, payoff } from "./business.ts";
+import { invite, calendarTalk, audience, fans } from "./social.ts";
+import { learn } from "./special.ts";
+import { weighDay, fatigue, weigh, travel } from "./camp.ts";
+import { month } from "./economy.ts";
+import { weights } from "./roster.ts";
 import { effective, limit, changeDays, adjustment } from "./physical.ts";
 import {
   life,
@@ -69,7 +76,8 @@ export function fresh(
 ) {
   const c = {
     ...life(div, nation, age),
-    version: 3,
+    ...beyond(div, nation),
+    version: 4,
     id: 0,
     ...look(div),
     build: 1,
@@ -180,8 +188,12 @@ export function advance(c: Career, days: number, rest = true) {
         100,
         c.energy + 8 + effective(c, c.div, 0, 0)[5] * 0.13,
       );
+    weighDay(c);
+    calendarTalk(c);
+    sponsorDay(c);
+    if (month(c.day) > c.lastMonth) npcMonth(c);
+    bills(c);
     if (c.day % 7 === 0) {
-      bills(c);
       week(c);
       amWeek(c);
       commercial(c);
@@ -274,6 +286,7 @@ export function hire(c: Career, k: "gym" | "coach", n: number) {
   )
     return false;
   c[k] = n;
+  c[k === "gym" ? "gymPaid" : "coachPaid"] = c.day + 7;
   return true;
 }
 export function license(c: Career, coach: number, agency = 0, counter = false) {
@@ -290,6 +303,7 @@ export function license(c: Career, coach: number, agency = 0, counter = false) {
   post(c, "Pelatih debut", -wages[coach]);
   c.pro = true;
   c.coach = coach;
+  c.coachPaid = c.day + 7;
   c.lastDay = c.turned = c.lastIdle = c.day;
   for (const m of c.mail)
     if (m.type === "Turnamen" && m.state === "Aktif") m.state = "Ditutup";
@@ -329,6 +343,9 @@ export function transfer(c: Career, d: number) {
   c.restedUntil = c.readyDay = c.day + days;
   advance(c, days);
   c.adapt = cost;
+  c.scale = limit(c.scale, weights[d] - 3.5, weights[d] + 3.5);
+  c.strain = 0;
+  c.checked = false;
   c.energy = 72;
   c.lastDay = c.day;
   c.history.unshift("H" + c.day + " • Pindah ke " + divisions[d]);
@@ -354,6 +371,7 @@ function offer(
     purse *
       (1 +
         c.pop * 0.006 +
+        Math.min(0.62, (c.fans + foe.fans) * 0.000003) +
         agency.market * 0.059 +
         Number(c.agency === 1 && regional) * 0.22),
   );
@@ -379,7 +397,17 @@ function offer(
           c.day + 3,
           c.bracket ? c.bracket.start + c.bracket.round * 5 : eventDay(c, 0),
         ),
-    rounds: belts.length ? 6 : 3,
+    rounds: !c.pro
+      ? 3
+      : belts.length
+        ? 12
+        : regional || c.regionalNow
+          ? 10
+          : c.classWins >= 3
+            ? 8
+            : c.w + c.l + c.d === 0
+              ? 4
+              : 6,
   };
 }
 export const worldReady = (c: Career) =>
@@ -522,7 +550,15 @@ export function offers(c: Career): Deal[] {
       (p) => p.id !== c.lastRival && p.readyDay <= c.day + 35,
     );
     const schedule = order.length > 2 ? order : sorted;
-    const goal = c.points + (c.agency === 4 ? 100 : 20);
+    const goal = c.points + [20, -10, 45, 12, 100][c.agency];
+    const dealFit = (p: Fighter) =>
+      Math.abs(p.points - goal) +
+      Math.max(0, p.points - goal) * (c.agency === 1 ? 0.55 : 0.13) -
+      Math.sqrt(p.fans) * 0.12 -
+      c.alliances[c.agency][p.agency] * 0.45;
+    const preferred = [...schedule].sort((a, b) => dealFit(a) - dealFit(b))[
+      c.cycle % Math.min(2, schedule.length)
+    ];
     const pos = schedule.findIndex((p) => p.points >= goal);
     const index = pos < 0 ? schedule.length - 2 : pos;
     for (const offset of [
@@ -531,7 +567,11 @@ export function offers(c: Career): Deal[] {
       ...(c.agency === 2 || c.pop >= 45 ? [-3] : []),
     ]) {
       const f =
-        schedule[limit(index + offset + (c.cycle % 2), 0, schedule.length - 1)];
+        offset === 0
+          ? preferred
+          : schedule[
+              limit(index + offset + (c.cycle % 2), 0, schedule.length - 1)
+            ];
       if (!list.some((o) => o.foe === f.id))
         list.push(
           offer(
@@ -572,6 +612,23 @@ function notifyShot(c: Career) {
 }
 function book(c: Career, t: Deal) {
   c.contract = t;
+  c.checked = false;
+  c.penalty = 0;
+  c.plan = 0;
+  c.strain = 0;
+  const v = rival(c, t.foe);
+  if (c.pro)
+    invite(
+      c,
+      "Face-off",
+      "foe" + v.id,
+      v.name,
+      "Apa yang akan terjadi saat bel berbunyi?",
+      v.id,
+      v.style === 1 ? 1 : 0,
+      t.date - c.day,
+    );
+
   for (const m of c.mail)
     if (
       m.state === "Aktif" &&
@@ -616,9 +673,10 @@ export function acceptMail(c: Career, m: Mail, counter = false) {
         : license(c, 0, m.ref, counter);
       break;
     case "Sponsor":
-      c.sponsorEnd = c.day + 182;
-      post(c, "Atlas Sport", 100 + c.pop * 3);
-      ok = true;
+      if (m.legacyAtlas && !c.sponsor && c.sponsorEnd < c.day) {
+        c.sponsorEnd = c.day + 182;
+        ok = post(c, "Atlas Sport", 100 + c.pop * 3);
+      } else ok = !m.legacyAtlas && endorse(c, m.ref);
       break;
     case "Turnamen":
       ok = enter(c, m.ref);
@@ -656,11 +714,16 @@ export function card(c: Career, difficulty: number): Card {
   return {
     left: c,
     right,
-    arena: t.belts.length ? 2 : c.pro ? 1 : 0,
+    arena:
+      t.belts.length || c.fans + right.fans >= 72000
+        ? 2
+        : c.pro || c.amPoints >= 170
+          ? 1
+          : 0,
     rounds: t.rounds,
     difficulty,
-    fatigue: 100 - c.energy,
-    effective: [effective(c), effective(right)],
+    fatigue: fatigue(c),
+    effective: [effective(c, c.div, c.adapt, fatigue(c)), effective(right)],
     amateur: !c.pro,
     title:
       t.belts.map((i) => titles[i]).join(" + ") ||
@@ -668,6 +731,12 @@ export function card(c: Career, difficulty: number): Card {
   };
 }
 type Performance = {
+  control?: number;
+  punches?: number[];
+  counters?: number;
+  blocks?: number;
+  dodged?: number;
+  rounds?: number;
   landed: number;
   thrown: number;
   damage: number;
@@ -682,6 +751,7 @@ export function settle(
 ) {
   const t = c.contract;
   if (!t || !matchDay(c)) return "";
+  if (!c.checked && !weigh(c)) return "";
   const f = rival(c, t.foe),
     ko = method.endsWith("KO"),
     old = c.cash,
@@ -781,6 +851,12 @@ export function settle(
       if (ranked && !weak) c.rankWins++;
     }
     post(c, "Purse • " + f.name, t.purse);
+    post(c, "Perjalanan • " + f.nation, -travel(c, t));
+    if (c.penalty) post(c, "Penalti timbang", -c.penalty);
+    post(c, "Perlengkapan laga", -(c.gear ? 12 : 30));
+    if (log?.downs)
+      post(c, "Pemulihan laga", -Math.min(c.cash, log.downs * 18));
+
     const fee = Math.round((t.purse * (t.share ?? 0)) / 100);
     if (fee) post(c, "Komisi promotor", -fee);
     if (c.management) c.management.done++;
@@ -798,11 +874,28 @@ export function settle(
     if (c.rep >= 18 || c.sponsorEnd >= c.day) {
       post(
         c,
-        "Sponsor laga",
-        50 + c.rep * 3 + c.pop + (c.sponsorEnd >= c.day ? 100 : 0),
+        "Sponsor acara",
+        50 +
+          c.rep * 3 +
+          c.pop +
+          (c.sponsorEnd >= c.day && !c.sponsor ? 100 : 0),
       );
       c.sponsors++;
     }
+    npcEvent(c, f, c, -r, ko, flag);
+    payoff(
+      c,
+      t,
+      f,
+      r,
+      fee,
+      r > 0
+        ? t.bonus +
+            Number(t.regional) * 250 +
+            400 * t.belts.length +
+            Number(ko && t.partner === 3) * 175
+        : 0,
+    );
     for (const i of t.belts) {
       const b = c.world[c.div].belts[i],
         owner = r > 0 ? 0 : r < 0 ? f.id : b.owner;
@@ -847,6 +940,54 @@ export function settle(
     c.restedUntil = Math.max(c.injury, c.readyDay);
     c.lastIdle = c.day;
   }
+  audience(c, f, r, ko, flag, !c.pro);
+  audience(f, c, -r, ko, flag, !c.pro);
+  c.dialogs = c.dialogs.filter(
+    (x) => x.kind !== "Face-off" && !(x.kind === "Rival" && x.ref === f.id),
+  );
+  invite(
+    c,
+    "Pascatanding",
+    "press",
+    "Ringside TV",
+    r > 0
+      ? "Apa kunci kemenangan Anda?"
+      : r < 0
+        ? "Apa yang akan Anda ubah setelah kalah?"
+        : "Bagaimana Anda menilai hasil seri ini?",
+    0,
+    ko ? 1 : -1,
+    20,
+  );
+  if (log) {
+    const counts = log.punches ?? [];
+    if (Math.max(0, ...counts) > 0)
+      learn(c.skills, counts.indexOf(Math.max(...counts)), 2);
+    if (log.counters) learn(c.skills, 4, 1);
+    if (log.dodged) learn(c.skills, 7, 1);
+    if (log.control && log.control >= 10) learn(c.skills, 8, 1);
+    if (log.blocks) learn(c.skills, 6, 1);
+    if (log.downs && r >= 0) learn(c.skills, 9, 1);
+    if (log.taken > 75) learn(c.skills, 5, 1);
+    c.fightLog.unshift(
+      "H" +
+        c.day +
+        " • " +
+        f.name +
+        " • " +
+        method +
+        " R" +
+        (log.rounds ?? 1) +
+        " • " +
+        log.landed +
+        "/" +
+        log.thrown +
+        " masuk",
+    );
+  }
+  c.checked = false;
+  c.penalty = 0;
+  c.strain = 0;
   remember(f, c.name, -r, method, c.day);
   f.readyDay = c.day + (c.pro ? (ko && r > 0 ? 84 : 49) : 4);
   f.condition = c.pro ? 45 : 85;

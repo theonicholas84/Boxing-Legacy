@@ -13,7 +13,7 @@ def field(k,n):
  t.locator('[data-field="'+k+'"]').select_option(str(n),timeout=5000)
 def shot(k):
  t.wait_for_timeout(220)
- if os.getenv('CAPTURE'): t.screenshot(path='/tmp/v5-'+k+'.png')
+ if os.getenv('CAPTURE'): t.screenshot(path='/tmp/v6-'+k+'.png')
 def state():
  return json.loads(t.evaluate("localStorage['legacy.career']"))
 hit('new');t.locator('input').fill('Theo');field('div',3);field('stance',1);field('hair',1);field('style',2);shot('create');hit('start');shot('home')
@@ -46,9 +46,17 @@ def fight():
  t.evaluate("clearInterval(window.auto)")
  t.wait_for_timeout(1400);shot('ceremony');hit('fast');shot('result')
  print(t.locator('section').inner_text())
+ before=state()
+ hit('score0');shot('cards');assert t.locator('.ringsheet').is_visible()
+ hit('scoreback')
+ if t.locator('[data-action=replay]').count():
+  hit('replay');shot('replay')
+  t.wait_for_timeout(530);t.keyboard.press('Enter')
+  assert t.locator('.resultlinks').is_visible()
+  assert state()==before;print('replay OK')
 fight()
 assert state()==prev
-hit('home');hit('gym');hit('bout')
+hit('home');hit('gym');hit('bout');shot('weigh');hit('weighpass');shot('entry');hit('fast')
 t.wait_for_timeout(1700);shot('careerfight')
 fight()
 c=state();assert not c['contract'] and c['am']['w']+c['am']['l']+c['am']['d']==1 and c['w']==0

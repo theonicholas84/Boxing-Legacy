@@ -3,7 +3,7 @@ const files = [
   "/",
   ...readdirSync("dist", { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile() && f.name !== "sw.js")
-    .map((f) => f.parentPath.slice(4) + "/" + f.name),
+    .map((f) => f.parentPath.slice(4).replaceAll("\\", "/") + "/" + f.name),
 ];
 writeFileSync(
   "dist/sw.js",

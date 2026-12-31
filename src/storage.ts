@@ -1,3 +1,5 @@
+import { beyond } from "./accounts.ts";
+import { month } from "./economy.ts";
 import { fresh, type Career } from "./career.ts";
 import { setTeams } from "./competition.ts";
 import { npc } from "./roster.ts";
@@ -8,8 +10,38 @@ export function load(s: Storage): Career | null {
     const v = JSON.parse(s.getItem(key) || "null", (_, v) =>
       typeof v === "string" ? v.replace(/[<>]/g, "") : v,
     );
-    if (v?.version === 3 && v.world?.length === 9 && v.stats?.length === 6)
+    if (v?.version === 4 && v.world?.length === 9 && v.stats?.length === 6)
       return v;
+    if (v?.version === 3 && v.world?.length === 9 && v.stats?.length === 6) {
+      const migrated = {
+        ...beyond(v.div, v.nation, v.day),
+        ...v,
+        version: 4,
+      } as Career;
+      for (const f of migrated.world
+        .flatMap((g) => g.pool)
+        .concat(migrated.amateurs)) {
+        const add = npc(f.div, f.slot % 22, f.generation);
+        Object.assign(f, {
+          skills: add.skills,
+          wallet: add.wallet,
+          endorser: -1,
+          renew: month(v.day) + 1 + (f.id % 10),
+          scout: -1,
+          fans: Math.max(50, Math.round(f.pop * f.pop * 2.4)),
+          loyalty: add.loyalty,
+        });
+      }
+      migrated.fans += Math.round(v.pop * v.pop * 3.2 + v.w * 75);
+      migrated.fanLine = [[v.day, migrated.fans]];
+      migrated.priorExpenses = v.expenses;
+      for (const m of migrated.mail)
+        if (m.type === "Sponsor" && m.state === "Aktif") m.legacyAtlas = true;
+      migrated.history.unshift(
+        "H" + v.day + " • Migrasi V0.5 • kontrak lama dilanjutkan",
+      );
+      return migrated;
+    }
     if (![1, 2].includes(v?.version)) return null;
     if (v.version === 2 && (v.world?.length !== 9 || v.stats?.length !== 6))
       return null;
@@ -78,7 +110,11 @@ export function load(s: Storage): Career | null {
         };
       }
     }
-    c.version = 3;
+    c.version = 4;
+    c.lastMonth = month(c.day);
+    c.coachPaid = c.gymPaid = c.day + 7;
+    c.priorExpenses = c.expenses;
+    c.fanLine = [[c.day, c.fans]];
     c.mail = [];
     c.historyBook = [];
     startBook(c);

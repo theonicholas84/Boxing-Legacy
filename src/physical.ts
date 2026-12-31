@@ -42,7 +42,9 @@ export function effective(
   f: Athlete,
   d = f.div,
   adapt = f.adapt,
-  fatigue = "energy" in f ? 100 - f.energy : 100 - f.condition,
+  fatigue = "energy" in f
+    ? limit(100 - f.energy + Math.round(f.strain))
+    : 100 - f.condition,
 ) {
   const mods = modifiers(f, d, adapt);
   return adjusted(

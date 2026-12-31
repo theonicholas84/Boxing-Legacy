@@ -1,3 +1,4 @@
+import { learn } from "./special.ts";
 import { codes, continent, country, federation } from "./nations.ts";
 import { npc, type Fighter } from "./roster.ts";
 import { limit } from "./physical.ts";
@@ -35,6 +36,8 @@ export function amateur(div: number, n: number, gen = 0) {
   p.rating = 700 + n * 11;
   p.points = p.rating;
   p.agency = -1;
+  p.fans = 60 + n * 26;
+  p.wallet = 45;
   p.stats = p.stats.map((_, i) => Math.round(29 + n * 1.45 + ((n + i) % 6)));
   return p;
 }
@@ -143,6 +146,8 @@ function duel(c: Career, a: Fighter, b: Fighter) {
     p.points = limit(p.points + (s > 0 ? 10 : -6), 630, 1220);
     remember(p, f.name, s, "PTS", c.day);
     p.experience++;
+    p.fans = Math.max(20, p.fans + (s > 0 ? 50 : -15));
+    learn(p.skills, [0, 2, 4, 1][p.style], 1);
     p.condition -= 8;
     p.readyDay = c.day + 3;
   }

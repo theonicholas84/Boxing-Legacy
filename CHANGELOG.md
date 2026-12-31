@@ -1,3 +1,29 @@
+# V0.6 — Beyond the Ring
+
+31 Desember 2026 · Pengembangan lanjutan dari V0.5 Living Boxing World.
+
+## Di ring
+
+- Kontrak baru mengikuti level karier. Amatir tiga ronde, debut empat, prospek enam, contender delapan, regional sepuluh, gelar dunia dua belas. Settings memuat Arcade dan Extended.
+- Tiga juri pro menimbang statistik secara terpisah. Hasil mencakup unanimous, split, majority dan draw. Ronde yang terhenti tetap tercatat tanpa diberi skor. Quick Fight menambah pilihan empat dan sepuluh ronde.
+- Penyesuaian guard, siku, sarung tinju dan tumpuan sepatu menggunakan dua referensi pose kiriman pemain. Pembukaan menampilkan face-off, pengumuman, langkah masuk dan pencahayaan berdasarkan reputasi petinju dan animo penonton.
+- KO dan TKO dapat diputar ulang dari rekaman canvas laga. Alokasi dibatasi 30 frame. Waktu replay dimulai pada frame tayang pertama agar penjadwalan browser tidak memilih indeks negatif. Pause tidak menulis rekaman.
+
+## Di luar ring
+
+- Tagihan hidup bulanan, iuran fasilitas berulang tujuh hari setelah pembayaran, biaya perjalanan dan perlengkapan, pemulihan, peringatan saldo tujuh hari serta laporan arus kas. Pekerjaan klub dan fasilitas gratis tetap tersedia.
+- Empat merek fiktif mengevaluasi petinju dengan profil, negara, fans, belanja dan preferensi berbeda. Kontrak sponsor memuat promosi, bayaran bulanan, bonus hasil, evaluasi dan kemungkinan perpanjangan.
+- Promotor memiliki pembukuan dan relasi, merekrut prospek, membiayai binaan amatir, menawarkan kontrak dan memengaruhi pemilihan lawan. Anggaran bisnis, dompet NPC dan fanbase bergerak melalui jadwal kalender.
+- Home memuat grafik fans, faktor perubahan dan tujuh konteks percakapan. Profil memuat histori per kontak dan statistik karier. Enam tab utama tetap sama.
+- Tiga program camp membedakan berat alami, bobot kini, target dan batas kelas. Pilihan saat gagal timbang meliputi kesempatan ulang, perubahan menjadi non-gelar dengan potongan purse atau pembatalan.
+- Empat belas spesialisasi memberi efek individual dan batas progres gabungan. Pelatih, pertarungan dan interaksi turut mengembangkan kemampuan. NPC memiliki profil teknik dan pertumbuhan sendiri.
+
+## Teknis
+
+- Format save 4 membaca format 1, 2 dan 3. Continue Career menyimpan migrasi saat pertama masuk hub. Kontrak laga lama tetap berlaku. Periode lama tidak ditagih ulang. Pengeluaran sebelum V0.6 dicatat terpisah.
+- Phaser, TypeScript, Vite dan PWA tetap digunakan. Tidak ada dependensi runtime baru. Jalur cache produksi dinormalkan saat build di Windows.
+- 43 tes regresi dan 17 tes baru. Rincian pengujian, batasan perangkat dan perintah reproduksi tersedia dalam PLAYTEST.md.
+
 # V0.5 — Living Boxing World
 
 31 Desember 2026 · Dikembangkan dari Road to Glory V0.4.

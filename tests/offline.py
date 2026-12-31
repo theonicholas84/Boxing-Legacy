@@ -1,10 +1,10 @@
 import os,json,subprocess,urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-URL='http://127.0.0.1:4182'
+URL=os.getenv('URL','http://127.0.0.1:4182')
 files=[x for x in Path('dist').rglob('*') if x.is_file()]
 for file in files:
- assert urllib.request.urlopen(URL+'/'+str(file.relative_to('dist'))).read()==file.read_bytes()
+ assert urllib.request.urlopen(URL+'/'+file.relative_to('dist').as_posix()).read()==file.read_bytes()
 print('assets',len(files),'verified')
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'])
@@ -14,7 +14,7 @@ with sync_playwright() as p:
  t.goto(URL)
  t.set_default_timeout(10000)
  t.locator('[data-action=new]').wait_for()
- assert 'V0.5' in t.locator('footer').inner_text()
+ assert 'V0.6' in t.locator('footer').inner_text()
  t.evaluate('navigator.serviceWorker.ready.then(()=>true)')
  t.context.set_offline(True); t.reload()
  def hit(k):t.locator('[data-action="'+k+'"]').first.tap()

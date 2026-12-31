@@ -1,3 +1,5 @@
+import { npcSkills } from "./special.ts";
+import { baseFans } from "./accounts.ts";
 export const divisions = [
   "Lightweight",
   "Super Lightweight",
@@ -95,6 +97,13 @@ export function npc(div: number, slot: number, generation = 0) {
       : first[num] + " " + last[(num + div * 5 + generation * 3) % last.length];
   return {
     ...look(div, seed),
+    skills: npcSkills(style, seed),
+    wallet: 280 + rank * 40,
+    endorser: -1,
+    renew: 1 + (seed % 13),
+    scout: -1,
+    fans: baseFans(nations[num]) + rank * rank * 55,
+    loyalty: 35 + (seed % 36),
     homeDiv: div,
     adapt: 0,
     condition: 100,

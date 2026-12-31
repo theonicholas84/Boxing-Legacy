@@ -1,3 +1,15 @@
+import {
+  disciplines,
+  effects,
+  focus,
+  focusCost,
+  capacity,
+  used,
+} from "./special.ts";
+import { markets, brands, quote, promotion } from "./business.ts";
+import { programs, excess, target, setPlan, travel, fatigue } from "./camp.ts";
+import { rent, fees, wages, nextMonth } from "./economy.ts";
+import { relation, talk, scripts } from "./social.ts";
 import { button as btn, pick } from "./lobby";
 import {
   acceptMail,
@@ -41,6 +53,15 @@ import { divisions, names, titles, weights, styles } from "./roster.ts";
 import { rec } from "./ranking.ts";
 import type { Hub } from "./hub";
 const links: Record<string, string> = {
+  people: "Fans",
+  skills: "Spesialisasi",
+  talk: "Dialog",
+  camp: "Camp",
+  brands: "Sponsor",
+  money: "Rincian",
+  contacts: "Relasi",
+  office: "Bisnis",
+  media: "Statistik",
   mail: "Inbox",
   news: "Boxing News",
   time: "Kalender",
@@ -58,12 +79,12 @@ const links: Record<string, string> = {
   scout: "Scout",
 };
 const groups = [
-  ["mail", "news", "time"],
-  ["weight", "promoter"],
-  ["events", "tree", "promoter"],
+  ["mail", "news", "time", "people", "talk"],
+  ["skills", "camp", "weight", "promoter"],
+  ["events", "tree", "promoter", "camp"],
   ["belts", "pound", "fame", "amrank"],
-  ["promoter", "mail"],
-  ["identity", "friends", "records", "fame"],
+  ["money", "brands", "promoter", "mail"],
+  ["identity", "friends", "records", "contacts", "media"],
 ];
 const pair = (a: string, b: string) =>
   '<div class="panes extra"><article>' +
@@ -98,6 +119,7 @@ export class Desk {
       this.index = Math.max(0, first);
       this.page = Math.floor(this.index / 5);
     }
+    if (m === "brands") this.index = c.sponsor?.id ?? 0;
     if (m === "promoter") this.index = c.management?.id ?? 0;
   }
   menu(c: Career, h: Hub) {
@@ -110,7 +132,12 @@ export class Desk {
         .map((m) =>
           link(
             m,
-            links[m] + (m === "mail" && count ? " " + count : ""),
+            links[m] +
+              (m === "talk" && c.dialogs.length
+                ? " " + c.dialogs.length
+                : m === "mail" && count
+                  ? " " + count
+                  : ""),
             m === this.mode,
           ),
         )
@@ -165,6 +192,347 @@ export class Desk {
     const n = this.index;
     const pool = c.world.flatMap((x) => x.pool);
     switch (this.mode) {
+      case "skills": {
+        const i = Math.min(n, 13),
+          val = c.skills[i],
+          cost = focusCost(c, i);
+        const deny = c.retired
+          ? "Pensiun"
+          : c.injury > c.day
+            ? "Cedera • pulih H" + c.injury
+            : c.energy < 22
+              ? "Butuh 22 energi"
+              : c.cash < cost.price
+                ? "Saldo kurang"
+                : c.contract && c.day + cost.days > c.contract.date
+                  ? "Waktu camp kurang"
+                  : used(c.skills) >= capacity || val >= 100
+                    ? "Batas tercapai"
+                    : "";
+        return pair(
+          "<i>FOKUS • " +
+            used(c.skills) +
+            " / " +
+            capacity +
+            "</i>" +
+            this.rows(
+              disciplines.map((v, j) => v + " • " + c.skills[j]),
+              5,
+              true,
+            ),
+          title(
+            i < 5 ? "OFENSIF" : i < 10 ? "DEFENSIF" : "KOMUNIKASI",
+            disciplines[i],
+          ) +
+            row(effects[i] + " <b>" + val + "/100</b>") +
+            '<div class="meter"><div style="background:#5ddcd4;width:' +
+            val +
+            '%"></div></div>' +
+            paragraph(
+              "$" +
+                cost.price +
+                " • " +
+                cost.days +
+                " hari • 22 energi. Progres melambat di level tinggi.",
+            ) +
+            btn("dfocus", deny || "Latihan fokus", true, !!deny),
+        );
+      }
+      case "camp": {
+        const t = c.contract;
+        return pair(
+          title(
+            "TRAINING CAMP • " + (t ? "H" + t.date : "JADWAL KOSONG"),
+            divisions[c.div],
+          ) +
+            row(
+              "Alami " +
+                natural(c).toFixed(1) +
+                " kg • kini " +
+                c.scale.toFixed(1) +
+                " kg",
+            ) +
+            row(
+              "Target " +
+                target(c).toFixed(1) +
+                " • batas " +
+                weights[c.div] +
+                " kg",
+            ) +
+            row(
+              "Kesiapan " +
+                (100 - fatigue(c)) +
+                "% • beban " +
+                Math.round(c.strain),
+            ) +
+            paragraph(
+              t
+                ? "Timbang di hari laga • " +
+                    (excess(c) > 0
+                      ? "Meleset " + excess(c).toFixed(1) + " kg"
+                      : "Dalam batas")
+                : "Terima laga di Fight untuk mulai camp.",
+            ) +
+            link("weight"),
+          title(
+            "PROGRAM • " +
+              (t ? Math.max(0, t.date - c.day) + " HARI" : "BELUM AKTIF"),
+            programs[c.plan],
+          ) +
+            programs
+              .map((v, j) =>
+                btn(
+                  "dplan" + j,
+                  v,
+                  c.plan === j,
+                  !t || (!!t && t.date <= c.day) || c.retired,
+                ),
+              )
+              .join("") +
+            paragraph(
+              [
+                "Adaptasi dan energi seimbang.",
+                "Lebih cepat, lebih melelahkan.",
+                "Perubahan lambat, beban lebih ringan.",
+              ][c.plan],
+            ) +
+            (t
+              ? row("Perjalanan $" + travel(c, t) + " • " + t.rounds + " ronde")
+              : ""),
+        );
+      }
+      case "people": {
+        const series = c.fanLine,
+          lo = Math.min(...series.map((v) => v[1])),
+          hi = Math.max(lo + 1, ...series.map((v) => v[1]));
+        const points = series.map(([d, f]) => [
+          8 +
+            (334 * (d - series[0][0])) /
+              Math.max(1, series.at(-1)![0] - series[0][0]),
+          90 - (78 * (f - lo)) / (hi - lo),
+        ]);
+        const plot =
+          '<svg class="trajectory" viewBox="0 0 350 104" role="img" aria-label="Pertumbuhan fans"><path stroke="#453c63" d="M0 12H350M0 50H350M0 90H350"/><polygon fill="#206c7966" points="8,99 ' +
+          points.join(" ") +
+          " " +
+          points.at(-1)![0] +
+          ',99"/><polyline stroke="#53e0d2" stroke-width="3" fill="none" points="' +
+          points.join(" ") +
+          '"/>' +
+          points
+            .map(
+              ([x, y]) =>
+                '<circle r="3" cx="' + x + '" cy="' + y + '" fill="#ffd46a"/>',
+            )
+            .join("") +
+          "</svg>";
+        return pair(
+          title(
+            "LOYALITAS " + c.loyalty + "% • POP " + c.pop,
+            c.fans.toLocaleString("id-ID") + " fans",
+          ) +
+            plot +
+            row(
+              "H" +
+                series[0][0] +
+                " • " +
+                series[0][1] +
+                " fans &nbsp; → &nbsp; H" +
+                c.day,
+            ) +
+            link("talk"),
+          "<i>FAKTOR PERTUMBUHAN</i>" +
+            this.rows(
+              c.fanNotes,
+              5,
+              false,
+              "Hasil pertandingan dan penampilan media akan tercatat di sini.",
+            ),
+        );
+      }
+      case "contacts": {
+        const names = Object.keys(c.contacts).map((k) => [
+          k,
+          k === "press"
+            ? "Ringside TV"
+            : k.startsWith("foe")
+              ? (c.rivalry[+k.slice(3)]?.name ?? "Rival")
+              : k.startsWith("agency")
+                ? agencies[+k.slice(6)].name
+                : k.startsWith("brand")
+                  ? brands[+k.slice(5)].name
+                  : ["Pelatih klub", "Mira", "Damar"][+k.slice(5)],
+        ]);
+        return pair(
+          "<i>RELASI • −100 / +100</i>" +
+            this.rows(
+              names.map(([k, v]) => v + " • " + c.contacts[k]),
+              5,
+              true,
+              "Temui tim dan media di Dialog.",
+            ) +
+            link("talk"),
+          "<i>RIWAYAT INTERAKSI</i>" +
+            this.rows(
+              c.chat.filter((_, i) => c.chatKeys[i] === names[n]?.[0]),
+              2,
+              false,
+              "Belum ada percakapan.",
+            ),
+        );
+      }
+      case "media":
+        return pair(
+          title("CATATAN KARIER", c.name) +
+            row(c.w + " W • " + c.l + " L • " + c.d + " D • " + c.ko + " KO") +
+            row("Skill " + c.rating + " • fans " + c.fans) +
+            row("Kualitas lawan " + c.quality) +
+            link("contacts") +
+            link("fame"),
+          "<i>STATISTIK LAGA</i>" +
+            this.rows(
+              c.fightLog,
+              4,
+              false,
+              "Statistik akan tercatat setelah laga V0.6.",
+            ),
+        );
+      case "talk": {
+        const t = c.dialogs[n];
+        return pair(
+          "<i>PERCAKAPAN • " +
+            c.dialogs.length +
+            "</i>" +
+            this.rows(
+              c.dialogs.map((x) => x.kind + " • " + x.who),
+              5,
+              true,
+              "Tidak ada permintaan baru.",
+            ) +
+            link("contacts") +
+            link("mail"),
+          t
+            ? "<i>" +
+                t.kind +
+                " • H" +
+                t.expires +
+                " • RELASI " +
+                relation(c, t.key) +
+                "</i>" +
+                paragraph(t.topic) +
+                '<div class="dialog">' +
+                scripts[t.kind]
+                  .map((v, i) => btn("dreply" + i, v, false, c.retired))
+                  .join("") +
+                "</div>"
+            : title("RUANG MEDIA", "Tenang hari ini") +
+                paragraph(
+                  "Periksa lagi setelah laga, undangan promotor atau sesi wawancara.",
+                ),
+        );
+      }
+      case "money":
+        return pair(
+          title("TETAP • $" + c.fixed, "Tagihan") +
+            row("Hidup $" + rent(c) + " • berikut H" + nextMonth(c)) +
+            row("Gym $" + fees[c.gym] + " • H" + c.gymPaid) +
+            row("Pelatih $" + wages[c.coach] + " • H" + c.coachPaid) +
+            paragraph(
+              "Iuran setiap 7 hari. Biaya hidup 12 kali per musim." +
+                (c.priorExpenses
+                  ? " Pengeluaran versi lama $" + c.priorExpenses + "."
+                  : ""),
+            ),
+          title("VARIABEL • $" + c.variable, "Arus kas") +
+            row("Saldo awal $" + c.opening) +
+            row("Masuk $" + c.income + " • keluar $" + c.expenses) +
+            row("Saldo sekarang $" + c.cash) +
+            row("Transport laga $" + (c.contract ? travel(c, c.contract) : 0)) +
+            link("brands"),
+        );
+      case "brands": {
+        const b = brands[n],
+          a = c.sponsor,
+          active = a && a.id === n,
+          t = active
+            ? a
+            : (c.mail.find(
+                (x) =>
+                  x.type === "Sponsor" && x.state === "Aktif" && x.ref === n,
+              )?.quote ?? quote(c, n)),
+          office = c.brands[n];
+        const roster = pool
+          .filter((p) => p.endorser === n)
+          .map((p) => p.name + " • " + p.nation + " • " + p.fans + " fans");
+        if (active) roster.unshift(c.name + " • " + c.nation);
+        return pair(
+          "<i>SPONSOR • " +
+            (a ? "AKTIF" : "PASAR") +
+            "</i>" +
+            this.rows(
+              brands.map(
+                (x, j) => (j === a?.id ? "★ " : "") + x.name + " • " + x.sector,
+              ),
+              5,
+              true,
+            ) +
+            btn("dall", this.all ? "Ketentuan" : "Roster • " + roster.length) +
+            link("mail"),
+          this.all
+            ? "<i>" + b.name + "</i>" + this.rows(roster, 5)
+            : title("POP " + b.pop + " • " + b.priority, b.name) +
+                row(b.market + " • $" + office.cash) +
+                row("$" + t.pay + "/bln • $" + t.bonus + "/menang") +
+                (active
+                  ? row(
+                      "S.d. H" +
+                        a.until +
+                        " • Promosi " +
+                        a.done +
+                        "/" +
+                        a.goal,
+                    ) +
+                    btn(
+                      "dpromo",
+                      "Promosi +1 hari",
+                      true,
+                      c.energy < 12 ||
+                        a.done >= a.goal ||
+                        c.retired ||
+                        c.contract?.date === c.day,
+                    ) +
+                    paragraph("12 energi • " + a.wins + " kemenangan")
+                  : paragraph(
+                      !a && c.sponsorEnd >= c.day && n === 0
+                        ? "Atlas V0.5 • +$100/laga s.d. H" + c.sponsorEnd
+                        : "Nilai profil " +
+                            quote(c, n).score +
+                            " • Periksa Inbox untuk tawaran.",
+                    )),
+        );
+      }
+      case "office": {
+        const a = c.offices[n];
+        return pair(
+          "<i>PROMOTOR • BISNIS</i>" +
+            this.rows(
+              agencies.map(
+                (v, i) => v.name + " • " + relation(c, "agency" + i),
+              ),
+              5,
+              true,
+            ) +
+            link("promoter"),
+          title(markets[n], agencies[n].name) +
+            row("Kas $" + a.cash) +
+            row("Masuk $" + a.income + " • biaya $" + a.expense) +
+            row("Relasi " + relation(c, "agency" + n)) +
+            paragraph(
+              "Relasi antar promotor • " +
+                c.alliances[n].map((v, i) => (i === n ? "—" : v)).join(" / "),
+            ),
+        );
+      }
       case "time":
         return pair(
           title(date(c.day), "Kalender karier") +
@@ -216,7 +584,15 @@ export class Desk {
                 btn("dno", "Tolak") +
                 btn(
                   "dyes",
-                  ["Kontrak", "Seleksi"].includes(m.type) ? "Baca" : "Terima",
+                  [
+                    "Kontrak",
+                    "Seleksi",
+                    "Promosi",
+                    "Evaluasi",
+                    "Saldo",
+                  ].includes(m.type)
+                    ? "Baca"
+                    : "Terima",
                   true,
                 ) +
                 "</div>" +
@@ -355,6 +731,11 @@ export class Desk {
         const names = pool
           .filter((f) => f.agency === n)
           .map((f) => flag(f.nation) + f.name + " • " + divisions[f.div]);
+        names.unshift(
+          ...c.amateurs
+            .filter((f) => f.scout === n)
+            .map((f) => flag(f.nation) + f.name + " • Binaan amatir"),
+        );
         if (active) names.unshift(c.name + " • " + divisions[c.div]);
         return pair(
           "<i>MINAT " +
@@ -369,7 +750,8 @@ export class Desk {
               5,
               true,
             ) +
-            btn("dall", this.all ? "Ketentuan" : "Roster • " + names.length),
+            btn("dall", this.all ? "Ketentuan" : "Roster • " + names.length) +
+            link("office"),
           this.all
             ? "<i>" + a.name + "</i>" + this.rows(names, 5)
             : title(
@@ -399,7 +781,7 @@ export class Desk {
                       "</div>" +
                       paragraph(
                         this.counter
-                          ? "Bagian turun 3 poin persen, durasi +6 bulan, target +1 laga."
+                          ? "Komisi turun, durasi +6 bulan, target +1 laga."
                           : "Kontrak baru • Pelatih klub saat debut.",
                       )
                     : paragraph(
@@ -538,6 +920,7 @@ export class Desk {
             row(stars.divs + " kelas juara • " + stars.belts + " sabuk") +
             row("Kualitas " + f.quality + " • " + f.winRun + " W beruntun") +
             row("Skill " + f.rating + " • REP " + f.rep + " • POP " + f.pop) +
+            row(f.fans + " fans • $" + ("wallet" in f ? f.wallet : f.cash)) +
             link("belts"),
         );
       }
@@ -612,6 +995,7 @@ export class Desk {
             ) +
             row(records(f) + " • potensi " + f.potential) +
             row("Skill " + f.rating + " • REP " + f.rep + " • POP " + f.pop) +
+            row(f.fans + " fans • $" + ("wallet" in f ? f.wallet : f.cash)) +
             row(
               "Kondisi " +
                 ("energy" in f ? f.energy : f.condition) +
@@ -676,6 +1060,7 @@ export class Desk {
         return true;
       }
       this.reset(c, mode);
+      if (mode === "office") this.index = Math.min(4, c.agency);
       if (mode === "events" && tournamentOpen(c)) this.index = c.bracket!.level;
       if (mode === "belts") {
         this.d = h.div;
@@ -688,7 +1073,13 @@ export class Desk {
     if (!this.mode || !id.startsWith("d")) return false;
     const n = Number(id.match(/\d+$/)?.[0] ?? 0);
     const m = c.mail[this.index];
-    if (id.startsWith("dadvance")) advance(c, n);
+    if (id === "dfocus") focus(c, this.index, advance);
+    else if (id.startsWith("dplan")) setPlan(c, n);
+    else if (id === "dpromo") promotion(c, advance);
+    else if (id.startsWith("dreply")) {
+      talk(c, c.dialogs[this.index], n);
+      this.index = this.page = 0;
+    } else if (id.startsWith("dadvance")) advance(c, n);
     else if (id.startsWith("drow")) {
       this.index = n;
       this.other = 0;

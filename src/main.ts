@@ -1,3 +1,7 @@
+import { Tape } from "./tape.ts";
+import { accuracy, bill, scorePanel, announce } from "./broadcast.ts";
+import { weigh } from "./camp.ts";
+const tape = new Tape();
 import { codes } from "./nations";
 import { Ringside } from "./ringside";
 import { Hub, creator } from "./hub";
@@ -9,6 +13,7 @@ import { post, fees } from "./economy";
 import "./glory.css";
 import Phaser from "phaser";
 import "./style.css";
+import "./beyond.css";
 import { fresh, settle, card, matchDay } from "./career.ts";
 import { Bout, moves } from "./engine.ts";
 import { settings, sound, unlock } from "./audio.ts";
@@ -78,7 +83,7 @@ function home() {
   paused = false;
   page(
     "home",
-    `<div class="home"><i>★ &nbsp; RINGSIDE ARCADE &nbsp; ★</i><h1>BOXING<br><b>LEGACY</b></h1><nav>${c ? btn("gym", "Continue Career", true) : ""}${btn("new", "Career Mode", !c)}${btn("quick", "Quick Fight")}${btn("settings", "Settings")}</nav><footer><small>V0.5 • Living Boxing World</small></footer></div>`,
+    `<div class="home"><i>★ &nbsp; RINGSIDE ARCADE &nbsp; ★</i><h1>BOXING<br><b>LEGACY</b></h1><nav>${c ? btn("gym", "Continue Career", true) : ""}${btn("new", "Career Mode", !c)}${btn("quick", "Quick Fight")}${btn("settings", "Settings")}</nav><footer><small>V0.6 • Beyond the Ring</small></footer></div>`,
   );
 }
 function paint(
@@ -178,6 +183,12 @@ function options() {
     "settings",
     panel(
       "<h2>Settings</h2>" +
+        row(
+          "Durasi ronde",
+          '<select data-opt="duration"><option value="60">Arcade • 60 dtk</option><option value="120" ' +
+            (settings.duration === 120 ? "selected" : "") +
+            ">Extended • 120 dtk</option></select>",
+        ) +
         ["effects", "crowd"]
           .map((s, i) =>
             row(
@@ -222,6 +233,42 @@ ui.onclick = (e) => {
   if (!id) return;
   unlock();
   sound("Menu");
+  if (mode === "weigh" && c && id.startsWith("weigh")) {
+    const choice = id.slice(5);
+    if (
+      choice === "cancel" &&
+      !confirm("Batalkan kontrak laga dan kehilangan 5 REP?")
+    )
+      return;
+    if (weigh(c, choice)) {
+      save();
+      if (choice === "cancel") {
+        hub.reset(c);
+        gym();
+      } else start();
+    }
+    return;
+  }
+  if (id === "replay" && mode === "result") {
+    page(
+      "replay",
+      '<canvas width="480" height="270"></canvas><i class="repeat">◉ REPLAY • ' +
+        b.method +
+        "</i>" +
+        btn("scoreback", "Lewati »"),
+    );
+    const cv = ui.querySelector("canvas")!;
+    tape.show(cv, () => mode === "replay" && cv.isConnected, result);
+    return;
+  }
+  if (id === "scoreback") {
+    result();
+    return;
+  }
+  if (id.startsWith("score")) {
+    page("scores", scorePanel(b, current, Number(id.slice(5))));
+    return;
+  }
   if (mode === "gym" && c && id !== "home" && id !== "bout") {
     hub.act(c, id);
     // Reading a long title ledger or scrolling the news should not serialize a world.
@@ -265,7 +312,10 @@ ui.onclick = (e) => {
       break;
     }
     case "gym":
-      if (c) hub.reset(c);
+      if (c) {
+        if (mode === "home") save();
+        hub.reset(c);
+      }
       gym();
       break;
     case "quick":
@@ -283,7 +333,15 @@ ui.onclick = (e) => {
     case "bout":
       if (c && matchDay(c)) {
         career = true;
-        start();
+        if (c.checked) {
+          start();
+          return;
+        }
+        const fight = card(c, settings.difficulty);
+        page("weigh", bill(c, fight));
+        const cv = ui.querySelectorAll("canvas");
+        paint(cv[0], fight.left);
+        paint(cv[1], fight.right, true);
       }
       break;
     case "fast":
@@ -318,11 +376,15 @@ function fast() {
 }
 function start() {
   current = career ? card(c!, settings.difficulty) : quick.card;
+  tape.reset();
+  current.seconds = settings.duration === 120 ? 120 : 60;
   reward = "";
   scene.view.burst = 0;
   scene.view.reaction = 0;
   scene.view.setArena(current.arena);
   b = makeBout(current);
+  if (career && !c!.pro) current.left = { ...current.left, ...c!.am };
+  sound("Crowd", 0.48 + b.crowd * 0.8);
   scene.acc = 0;
 
   until = 0;
@@ -333,9 +395,15 @@ function start() {
     if (s === "End") {
       scene.view.reaction = 2600;
       sound(b.result > 0 ? "Win" : "Bell");
-      sound("Crowd");
+      sound("Crowd", 0.66 + b.crowd * 0.68);
       if (career && !settled) {
-        reward = settle(c!, b.result, b.method, {
+        reward = settle(c!, b.result, b.judges.label || b.method, {
+          control: b.a.control,
+          punches: b.a.punches,
+          blocks: b.a.blocks,
+          dodged: b.a.dodged,
+          counters: b.a.counters,
+          rounds: b.round,
           landed: b.a.landed,
           thrown: b.a.thrown,
           taken: b.b.damage,
@@ -350,13 +418,13 @@ function start() {
     if (s === "Clinch") sound("Tie");
     else sound(s === "Hit" && target?.lowHit ? "Body" : s);
     if (s === "Down") scene.view.reaction = 1800;
-    if (s === "Bell" || s === "Down") sound("Crowd");
+    if (s === "Bell" || s === "Down") sound("Crowd", 0.66 + b.crowd * 0.68);
     if (
       target &&
       (s === "Hit" || s === "Counter") &&
       (target === b.a ? b.b : b.a).move >= 2
     ) {
-      if (!scene.view.reaction) sound("Crowd");
+      if (!scene.view.reaction) sound("Crowd", 0.66 + b.crowd * 0.68);
       scene.view.reaction = 900;
     }
     if (target) {
@@ -413,21 +481,29 @@ let meters: HTMLElement[] = [],
   lastTime = "";
 function updateHUD() {
   const { a, b: y, phase, clock } = b;
-  const show = phase === "intro" || phase === "end";
+  const show = phase === "intro" || phase === "end" || phase === "break";
   if (ui.dataset.phase !== phase) {
     ui.dataset.phase = phase;
     const note = ui.querySelector<HTMLElement>(".announcement")!;
     note.hidden = !show;
-    ui.querySelector<HTMLElement>(".fast")!.hidden = !show;
+    ui.querySelector<HTMLElement>(".fast")!.hidden = !show || phase === "break";
     if (show)
       note.innerHTML =
         phase === "intro"
-          ? arenas[b.arena] + " • " + b.rounds + " RD"
-          : (b.result
-              ? (b.result > 0 ? current.left.name : current.right.name) +
-                " • " +
-                b.method
-              : "Seri") + (b.title && b.result ? " &nbsp; ★ " + b.title : "");
+          ? announce(current)
+          : phase === "break"
+            ? "R" +
+              b.round +
+              " • " +
+              b.judges.rows
+                .at(-1)!
+                .cards.map((v) => v.join("–"))
+                .join(" / ")
+            : (b.result
+                ? (b.result > 0 ? current.left.name : current.right.name) +
+                  " • " +
+                  (b.judges.label || b.method)
+                : "Seri") + (b.title && b.result ? " &nbsp; ★ " + b.title : "");
   }
 
   [a.hp, a.sp, a.integrity, y.hp, y.sp, y.integrity].forEach((v, i) => {
@@ -589,10 +665,10 @@ function result() {
     "</td></tr>";
   page(
     "result",
-    panel(`<i>${b.method} • Ronde ${b.round}</i><h2>${r > 0 ? (career && current.title ? "★ JUARA ★" : "Victory") : r < 0 ? "Defeat" : "Draw"}</h2>
+    panel(`<i>${b.judges.label || b.method} • Ronde ${b.round}</i><h2>${r > 0 ? (career && current.title ? "★ JUARA ★" : "Victory") : r < 0 ? "Defeat" : "Draw"}</h2>
  <table><tr><th>${current.left.name}</th><th>VS</th><th>${current.right.name}</th></tr>
- ${tr("Combo terbaik", a.best, y.best) + tr("Perfect dodge", a.perfects, y.perfects) + tr("Clinch", a.clinches, y.clinches) + tr("Pukulan", a.thrown, y.thrown) + tr("Masuk", a.landed, y.landed) + tr("Guard break", a.breaks, y.breaks) + tr("Damage", a.damage, y.damage) + tr("Counter", a.counters, y.counters) + tr("Knockdown", y.downs, a.downs) + tr("Skor ronde selesai", a.score, y.score)}</table>
- ${career ? "<i>" + reward + "</i>" : ""}
+ ${tr("Combo terbaik", a.best, y.best) + tr("Perfect dodge", a.perfects, y.perfects) + tr("Clinch", a.clinches, y.clinches) + tr("Pukulan", a.thrown, y.thrown) + tr("Masuk", a.landed, y.landed) + tr("Guard break", a.breaks, y.breaks) + tr("Damage", a.damage, y.damage) + tr("Counter", a.counters, y.counters) + tr("Knockdown", y.downs, a.downs) + tr("Akurasi %", accuracy(a), accuracy(y))}</table>
+ <div class="resultlinks">${btn("score0", "Scorecard")}${b.method.endsWith("KO") && tape.length ? btn("replay", "Replay »") : ""}${career ? "<i>" + reward + "</i>" : ""}</div>
  ${career ? actions(btn("gym", "Career Hub", true)) : actions(btn("home", "Menu"), btn("selectAgain", "Ganti lawan"), btn("fight", "Rematch", true))}`),
   );
 }
@@ -702,6 +778,10 @@ window.onkeydown = (e) => {
     if (!e.repeat) press(7, e.code);
     return;
   }
+  if (mode === "replay" && (e.code === "Enter" || e.key === "Escape")) {
+    result();
+    return;
+  }
   if (e.repeat) return;
   if (e.key === "Escape") {
     if (paused) {
@@ -752,7 +832,7 @@ class Ring extends Phaser.Scene {
   }
   update(time: number, delta: number) {
     if (!mode || paused) return;
-    const fight = mode === "fight" || mode === "result";
+    const fight = ["fight", "result", "scores", "replay"].includes(mode);
     this.layer.setVisible(fight);
     this.enemy.setVisible(mode === "home");
     if (!fight) {
@@ -777,7 +857,10 @@ class Ring extends Phaser.Scene {
       updateHUD();
       if (b.phase === "end" && b.clock > 4.2) result();
     }
-    if (mode !== "result") this.view.draw(b, delta);
+    if (mode === "fight" && !paused) {
+      this.view.draw(b, delta);
+      tape.record(this.view.ctx.canvas, b, delta);
+    }
   }
 }
 new Phaser.Game({

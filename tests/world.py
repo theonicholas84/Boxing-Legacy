@@ -23,7 +23,7 @@ hit('tab2');hit('desk-events');hit('drow4');snap('events');hit('desk-amrank');sn
 hit('tab3');snap('rank');hit('desk-scout');snap('scout');hit('desk-belts');field('bookdiv',6);field('bookorg',2);snap('belt')
 hit('desk-pound');snap('pound');hit('desk-fame');snap('fame')
 hit('tab5');hit('desk-identity');snap('profile');hit('tab0');hit('desk-time');hit('dadvance91');snap('time')
-hit('tab2');hit('sign');hit('skip');hit('bout');hit('fast');t.wait_for_timeout(350);snap('fight')
+hit('tab2');hit('sign');hit('skip');hit('bout');hit('weighpass');hit('fast');t.wait_for_timeout(350);snap('fight')
 t.keyboard.down('a');t.wait_for_timeout(410);snap('back');t.keyboard.up('a')
 t.keyboard.down('d');t.wait_for_timeout(380);snap('forward');t.keyboard.up('d');t.keyboard.press('l');t.wait_for_timeout(240);snap('hook')
 t.keyboard.press('Escape');hit('gym')
@@ -46,7 +46,7 @@ assert state()['div']==5
 import gzip
 with gzip.open('tests/fixtures/v04-champion.json.gz') as stream:old=json.load(stream)
 load(old);hit('tab2');snap('migration')
-assert state()['version']==3 and state()['contract']==old['contract']
+assert state()['version']==4 and state()['contract']==old['contract']
 load(data('advance(c,364)'));hit('tab5');hit('desk-identity')
 t.once('dialog',lambda dlg:dlg.accept());hit('dretire');hit('tab0');snap('retired')
 assert state()['retired']

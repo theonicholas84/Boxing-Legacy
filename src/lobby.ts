@@ -1,3 +1,4 @@
+import { settings } from "./audio";
 import type { Quick, Entrant } from "./match";
 import { arenas, divisions, roster, styles, weights } from "./roster";
 export const pick = (
@@ -27,7 +28,14 @@ export function exhibition(q: Quick) {
     `<div class="weigh ${s}"><i>${s === "left" ? "P1 • Red corner" : "CPU • Blue corner"}</i>${pick(s, list, i)}${portrait(s)}${tale(f)}</div>`;
   return `<div class="showdown"><div class="topline">${button("home", "‹ Menu")}<h2>QUICK <b>FIGHT</b></h2><small>EXHIBITION</small></div>
  <div class="vsgrid">${side("left", left, q.left)}
- <div class="configure"><i>Divisi</i>${pick("div", divisions, q.div)}<i>Arena</i>${pick("arena", arenas, q.arena)}<i>Ronde</i>${pick("rounds", ["1 × 60s", "3 × 60s", "6 × 60s", "8 × 60s", "12 × 60s"], q.rounds, [1, 3, 6, 8, 12])}<i>AI</i>${pick("difficulty", diff, q.difficulty)}</div>
+ <div class="configure"><i>Divisi</i>${pick("div", divisions, q.div)}<i>Arena</i>${pick("arena", arenas, q.arena)}<i>Ronde</i>${pick(
+   "rounds",
+   [1, 3, 4, 6, 8, 10, 12].map(
+     (n) => n + " × " + (settings.duration === 120 ? 120 : 60) + "s",
+   ),
+   q.rounds,
+   [1, 3, 4, 6, 8, 10, 12],
+ )}<i>AI</i>${pick("difficulty", diff, q.difficulty)}</div>
  ${side("right", right, q.right)}</div>
  <div class="quickfoot">${button("quickstance", "P1 · " + left.stance + " ↔")}<span>Rekor karier aman</span>${button("fight", "FIGHT! »", true)}</div></div>`;
 }

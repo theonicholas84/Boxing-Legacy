@@ -301,7 +301,7 @@ test("V0.4 original champion fixture, signed contract, wallet, save and retired 
     ),
   );
   const c = restore(old);
-  assert.equal(c.version, 3);
+  assert.equal(c.version, 4);
   assert.equal(c.cash, old.cash);
   assert.equal(c.stance, "Southpaw");
   assert.deepEqual(c.contract, old.contract);

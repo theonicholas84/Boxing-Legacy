@@ -1,3 +1,5 @@
+import { npcEvent } from "./business.ts";
+import { audience } from "./social.ts";
 import {
   ownership,
   transferBelt,
@@ -146,6 +148,8 @@ export function replacement(c: Career, d: number, p: Fighter) {
   n.age = 19 + (p.slot % 4);
   n.rating = n.points = 855 + n.potential;
   n.rep = 5;
+  n.fans = 200 + n.potential * 2;
+  n.renew = 1 + Math.floor((c.day * 12) / 364);
   n.pop = 6;
   n.stats = n.stats.map((x, i) =>
     Math.min(58, Math.round(34 + n.potential * 0.13 + ((x + i) % 11))),
@@ -199,6 +203,7 @@ function proFight(c: Career, a: Fighter, b: Fighter, org = -1) {
     f.rating * 0.42 +
     effective(f).reduce((s, x) => s + x, 0) * 1.05 +
     f.condition * 0.8 +
+    f.skills.slice(0, 10).reduce((s, v) => s + v, 0) * 0.055 +
     (f.style === (v.style + 1) % 4 ? 22 : 0);
   const gap = score(a, b) - score(b, a);
   const win =
@@ -215,6 +220,8 @@ function proFight(c: Career, a: Fighter, b: Fighter, org = -1) {
   ] as const) {
     remember(p, v.name, r, ko ? "KO" : "PTS", c.day);
     form(p, r, points, ko, org >= 0);
+    audience(p, v, r, ko, org >= 0);
+    npcEvent(c, p, v, r, ko, org >= 0);
     p.condition = r < 0 && ko ? 40 : 64;
     p.readyDay = c.day + (r < 0 && ko ? 84 : 49);
     p.pop = limit(p.pop + (r > 0 ? (ko ? 5 : 3) : r < 0 ? -2 : 0));
@@ -284,7 +291,6 @@ export function week(c: Career) {
           f.stats = f.stats.map((v) =>
             Math.min(Math.max(v, f.potential), v + 1),
           );
-        if (f.rep > 45) f.agency = 1 + (f.id % 4);
       }
       f.adapt = Math.max(0, f.adapt - 7);
       f.condition = limit(f.condition + 6);
@@ -332,9 +338,13 @@ export function week(c: Career) {
       .sort((a, b) => a.lastDay - b.lastDay);
     if (other.length >= 2) {
       const a = other.shift()!;
-      const b = other.sort(
-        (v, w) => Math.abs(v.points - a.points) - Math.abs(w.points - a.points),
-      )[Math.floor(random(c) * Math.min(other.length, 4))];
+      const fit = (v: Fighter) =>
+        Math.abs(v.points - a.points) * (a.agency === 1 ? 1.2 : 0.9) -
+        Math.sqrt(v.fans) * 0.09 -
+        c.alliances[a.agency][v.agency] * 0.36;
+      const b = other.sort((v, w) => fit(v) - fit(w))[
+        Math.floor(random(c) * Math.min(other.length, 4))
+      ];
       proFight(c, a, b);
     }
   }
